@@ -1,0 +1,241 @@
+package com.betterguests.app.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.betterguests.app.R
+import com.betterguests.app.data.Stay
+import com.betterguests.app.data.formatMoney
+import com.betterguests.app.data.groupByRegion
+import com.betterguests.ui.BG
+import com.betterguests.ui.BGButton
+import com.betterguests.ui.BGButtonSize
+import com.betterguests.ui.BGButtonVariant
+import com.betterguests.ui.BGGlyph
+import com.betterguests.ui.BGIcon
+import com.betterguests.ui.BGListingCard
+import com.betterguests.ui.BGRowSkeleton
+import com.betterguests.ui.BGStayRow
+import com.betterguests.ui.BGStayTile
+
+private val heroInk = Color(0xFF1F1B16)
+private val barClearance = 104.dp
+
+@Composable
+fun ExploreScreen(
+    model: ExploreViewModel,
+    onOpenStay: (String) -> Unit,
+    onSearch: () -> Unit,
+    onSave: () -> Unit,
+) {
+    val load by model.stays.collectAsStateWithLifecycle()
+    val criteria by model.criteria.collectAsStateWithLifecycle()
+    val ready = (load as? Load.Ready)?.value
+
+    val list = rememberLazyListState()
+    val scrolledPastTop by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+
+    LazyColumn(
+        Modifier.fillMaxSize().background(BG.colors.ground),
+        state = list,
+        verticalArrangement = Arrangement.spacedBy(36.dp),
+        contentPadding = PaddingValues(bottom = barClearance + 16.dp),
+    ) {
+        if (criteria.isEmpty) {
+            item { Hero(onSearch) }
+        } else {
+            item {
+                Column(
+                    Modifier.statusBarsPadding().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SearchPill(summaryOf(criteria), onSearch)
+                    BGButton("Clear search", { model.criteria.value = SearchCriteria() }, variant = BGButtonVariant.Ghost, size = BGButtonSize.Sm)
+                }
+            }
+        }
+        when {
+            load is Load.Loading -> items(2) {
+                BGRowSkeleton()
+            }
+            load is Load.Failed -> item {
+                StateScreen(
+                    "Something went wrong",
+                    "We could not load stays. Check your connection and try again.",
+                    Modifier.height(280.dp),
+                    "Try again",
+                    model::refresh,
+                )
+            }
+            ready.isNullOrEmpty() -> item {
+                StateScreen(
+                    "No stays yet",
+                    "There are no listings to show right now. Check back soon.",
+                    Modifier.height(280.dp),
+                    "Check again",
+                    model::refresh,
+                )
+            }
+            criteria.isEmpty -> items(groupByRegion(ready), key = { it.title }) { group ->
+                BGStayRow(
+                    title = group.title,
+                    onSeeAll = { model.criteria.value = SearchCriteria(region = group.title) },
+                ) { itemWidth ->
+                    items(group.stays, key = { it.id }) { stay ->
+                        StayTile(stay, Modifier.width(itemWidth), onOpenStay, onSave)
+                    }
+                }
+            }
+            else -> {
+                val found = ready.filter(criteria::matches)
+                if (found.isEmpty()) {
+                    item {
+                        StateScreen(
+                            "No stays match",
+                            "Try another place or fewer guests.",
+                            Modifier.height(280.dp),
+                            "Change search",
+                            onSearch,
+                        )
+                    }
+                } else {
+                    items(found, key = { it.id }) { stay -> ResultCard(stay, onOpenStay, onSave) }
+                }
+            }
+        }
+    }
+    StatusBarScrim(scrolledPastTop)
+}
+
+private fun summaryOf(criteria: SearchCriteria): String {
+    val place = criteria.region ?: criteria.where.ifBlank { "Anywhere" }
+    val guests = when (criteria.guests) {
+        0 -> ""
+        1 -> "1 guest"
+        else -> "${criteria.guests} guests"
+    }
+    return listOf(place, criteria.dates.summary, guests).filter(String::isNotEmpty).joinToString(" · ")
+}
+
+@Composable
+private fun Hero(onSearch: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(520.dp)) {
+        Image(
+            painterResource(R.drawable.home_hero),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to heroInk,
+                    0.3f to heroInk.copy(alpha = 0.3f),
+                    1f to heroInk.copy(alpha = 0.6f),
+                ),
+            ),
+        )
+        SearchPill("Start your search", onSearch, Modifier.statusBarsPadding().padding(16.dp))
+        Text(
+            "Better guests\nGet rewarded here",
+            style = type(38.sp, Color.White).copy(
+                fontFamily = BG.fonts.serif,
+                letterSpacing = (-0.03).em,
+                lineHeight = 40.sp,
+                textAlign = TextAlign.Center,
+            ),
+            modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
+        )
+    }
+}
+
+@Composable
+private fun SearchPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val pill = RoundedCornerShape(percent = 50)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .shadow(6.dp, pill)
+            .clip(pill)
+            .background(BG.colors.card)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BGIcon(BGGlyph.Search)
+        Text(label, style = type(15.sp, weight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun StayTile(stay: Stay, modifier: Modifier, onOpen: (String) -> Unit, onSave: () -> Unit) {
+    BGStayTile(
+        title = stay.title,
+        onClick = { onOpen(stay.id) },
+        modifier = modifier,
+        meta = stay.bedsLabel,
+        price = stay.tilePrice,
+        rating = stay.rating,
+        reviewCount = stay.reviewCount,
+        isNew = stay.isNew(),
+        badge = stay.badge,
+        onFavoriteToggle = onSave,
+        photoCount = minOf(stay.cardPhotos.size, 1),
+        photo = { RemotePhoto(stay.cardPhotos.getOrNull(it), Modifier.fillMaxSize()) },
+    )
+}
+
+@Composable
+private fun ResultCard(stay: Stay, onOpen: (String) -> Unit, onSave: () -> Unit) {
+    BGListingCard(
+        title = stay.title,
+        onClick = { onOpen(stay.id) },
+        modifier = Modifier.padding(horizontal = 16.dp),
+        meta = "${stay.location} · ${stay.bedsLabel}",
+        rating = stay.rating,
+        reviewCount = stay.reviewCount,
+        price = stay.nightly?.let(::formatMoney),
+        badge = stay.badge,
+        onFavoriteToggle = onSave,
+        photoCount = stay.cardPhotos.size,
+        photo = { RemotePhoto(stay.cardPhotos.getOrNull(it), Modifier.fillMaxSize()) },
+    )
+}

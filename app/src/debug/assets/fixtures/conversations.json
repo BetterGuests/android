@@ -1,0 +1,67 @@
+{
+ "conversations": [
+  {
+   "id": "sample-chat-1",
+   "listing_id": "fixture-1",
+   "listing_title": "Emerald Escape",
+   "role": "guest",
+   "counterparty_name": "Jordan",
+   "last_message_at": "2026-11-30T17:40:00Z",
+   "last_message_preview": "The gate code is in your entry details.",
+   "unread_count": 2,
+   "counterparty_reply_minutes": 20,
+   "can_delete": false,
+   "pinned": true,
+   "stay_ended": false,
+   "stay": {
+    "booking_id": "sample-booking-1",
+    "starts_on": "2026-12-11",
+    "ends_on": "2026-12-14",
+    "status": "confirmed"
+   },
+   "damage_reportable": false
+  },
+  {
+   "id": "sample-chat-2",
+   "listing_id": "fixture-2",
+   "listing_title": "Quiet loft",
+   "role": "guest",
+   "counterparty_name": "Priya",
+   "last_message_at": "2026-11-29T09:00:00Z",
+   "last_message_preview": "",
+   "unread_count": 0,
+   "counterparty_reply_minutes": 20,
+   "can_delete": false,
+   "pinned": false,
+   "stay_ended": false,
+   "stay": {
+    "booking_id": "sample-booking-2",
+    "starts_on": "2027-01-08",
+    "ends_on": "2027-01-10",
+    "status": "requested"
+   },
+   "damage_reportable": false
+  },
+  {
+   "id": "sample-chat-3",
+   "listing_id": "fixture-3",
+   "listing_title": "Saguaro House",
+   "role": "guest",
+   "counterparty_name": "Sam",
+   "last_message_at": "2026-10-05T19:00:00Z",
+   "last_message_preview": "Thanks for staying!",
+   "unread_count": 0,
+   "counterparty_reply_minutes": 20,
+   "can_delete": false,
+   "pinned": false,
+   "stay_ended": true,
+   "stay": {
+    "booking_id": "sample-booking-3",
+    "starts_on": "2026-10-02",
+    "ends_on": "2026-10-05",
+    "status": "completed"
+   },
+   "damage_reportable": false
+  }
+ ]
+}

@@ -1,0 +1,37 @@
+{
+ "count": 28,
+ "average": 4.95,
+ "reviews": [
+  {
+   "id": "r0",
+   "listing_title": "Emerald Escape",
+   "author_role": "guest",
+   "author_name": "Jordan",
+   "rating": 5,
+   "comment": "Spotless, and the check-in was easy.",
+   "created_at": "2026-10-14T00:00:00Z"
+  },
+  {
+   "id": "r1",
+   "listing_title": "Emerald Escape",
+   "author_role": "guest",
+   "author_name": "Priya",
+   "rating": 5,
+   "comment": "The patio view is the whole trip.",
+   "created_at": "2026-09-02T00:00:00Z"
+  },
+  {
+   "id": "r2",
+   "listing_title": "Emerald Escape",
+   "author_role": "guest",
+   "author_name": "Sam",
+   "rating": 4,
+   "comment": "Great place. Parking is a little tight.",
+   "created_at": "2026-08-20T00:00:00Z"
+  }
+ ],
+ "categories": {
+  "cleanliness": 5.0,
+  "accuracy": 4.9
+ }
+}

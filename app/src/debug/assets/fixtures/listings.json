@@ -1,0 +1,608 @@
+{
+ "listings": [
+  {
+   "id": "fixture-1",
+   "title": "Emerald Escape",
+   "type": "entire_place",
+   "property_type": "house",
+   "host_name": "Maya",
+   "created_at": "2025-03-02T00:00:00Z",
+   "published_at": "2026-01-04T00:00:00Z",
+   "location": {
+    "city": "Sedona",
+    "region": "Arizona",
+    "latitude": 34.86,
+    "longitude": -111.76
+   },
+   "price": {
+    "nightly_cents": 38600,
+    "cleaning_fee_cents": 9000
+   },
+   "beds": 3,
+   "bedrooms": 2,
+   "bathrooms": 2,
+   "max_guests": 6,
+   "minimum_nights": 2,
+   "summary": "Red rock views from the back patio.",
+   "description": "Sample listing used for debug builds.\n\nQuiet street, ten minutes from the trailheads, with a kitchen that is stocked for cooking in.",
+   "amenities": [
+    "free_parking",
+    "fast_wifi",
+    "washer",
+    "dryer",
+    "air_conditioning",
+    "bbq_area",
+    "dishwasher",
+    "hot_water",
+    "first_aid_kit",
+    "fire_extinguisher",
+    "carbon_monoxide_detector"
+   ],
+   "rules": [
+    {
+     "title": "No smoking"
+    },
+    {
+     "title": "Quiet hours 10 PM to 7 AM"
+    }
+   ],
+   "rules_set": true,
+   "check_in_time": "15:00",
+   "check_out_time": "11:00",
+   "photos": [
+    {
+     "url": "file:///android_asset/fixtures/photo_a.jpg",
+     "card_url": "file:///android_asset/fixtures/photo_a.jpg",
+     "alt_text": "Exterior",
+     "position": 0
+    },
+    {
+     "url": "file:///android_asset/fixtures/photo_b.jpg",
+     "card_url": "file:///android_asset/fixtures/photo_b.jpg",
+     "alt_text": "Bedroom 1",
+     "position": 1
+    }
+   ],
+   "cash_back": [
+    {
+     "key": "kitchen",
+     "label": "Kitchen",
+     "amount_cents": 5000,
+     "chores": [
+      "run_dishwasher",
+      "empty_fridge",
+      "wipe_counters"
+     ]
+    },
+    {
+     "key": "beds_towels",
+     "label": "Beds & towels",
+     "amount_cents": 5000,
+     "chores": [
+      "strip_beds",
+      "towels_in_hamper"
+     ]
+    }
+   ],
+   "rating": {
+    "average": 4.95,
+    "count": 28
+   },
+   "top_percent": 5
+  },
+  {
+   "id": "fixture-2",
+   "title": "Quiet loft",
+   "type": "entire_place",
+   "property_type": "house",
+   "host_name": "Maya",
+   "created_at": "2025-03-02T00:00:00Z",
+   "published_at": "2026-01-04T00:00:00Z",
+   "location": {
+    "city": "Flagstaff",
+    "region": "Arizona",
+    "latitude": 34.86,
+    "longitude": -111.76
+   },
+   "price": {
+    "nightly_cents": 14200,
+    "cleaning_fee_cents": 0
+   },
+   "beds": 1,
+   "bedrooms": 2,
+   "bathrooms": 2,
+   "max_guests": 6,
+   "minimum_nights": 2,
+   "summary": "Red rock views from the back patio.",
+   "description": "Sample listing used for debug builds.\n\nQuiet street, ten minutes from the trailheads, with a kitchen that is stocked for cooking in.",
+   "amenities": [
+    "free_parking",
+    "fast_wifi",
+    "washer",
+    "dryer",
+    "air_conditioning",
+    "bbq_area",
+    "dishwasher",
+    "hot_water",
+    "first_aid_kit",
+    "fire_extinguisher",
+    "carbon_monoxide_detector"
+   ],
+   "rules": [
+    {
+     "title": "No smoking"
+    },
+    {
+     "title": "Quiet hours 10 PM to 7 AM"
+    }
+   ],
+   "rules_set": true,
+   "check_in_time": "15:00",
+   "check_out_time": "11:00",
+   "photos": [
+    {
+     "url": "file:///android_asset/fixtures/photo_b.jpg",
+     "card_url": "file:///android_asset/fixtures/photo_b.jpg",
+     "alt_text": "Exterior",
+     "position": 0
+    },
+    {
+     "url": "file:///android_asset/fixtures/photo_a.jpg",
+     "card_url": "file:///android_asset/fixtures/photo_a.jpg",
+     "alt_text": "Bedroom 1",
+     "position": 1
+    }
+   ],
+   "cash_back": [
+    {
+     "key": "kitchen",
+     "label": "Kitchen",
+     "amount_cents": 5000,
+     "chores": [
+      "run_dishwasher",
+      "empty_fridge",
+      "wipe_counters"
+     ]
+    },
+    {
+     "key": "beds_towels",
+     "label": "Beds & towels",
+     "amount_cents": 5000,
+     "chores": [
+      "strip_beds",
+      "towels_in_hamper"
+     ]
+    }
+   ],
+   "rating": {
+    "average": 4.7,
+    "count": 9
+   }
+  },
+  {
+   "id": "fixture-3",
+   "title": "Saguaro House",
+   "type": "entire_place",
+   "property_type": "house",
+   "host_name": "Maya",
+   "created_at": "2025-03-02T00:00:00Z",
+   "published_at": "2026-11-29T00:00:00Z",
+   "location": {
+    "city": "Scottsdale",
+    "region": "Arizona",
+    "latitude": 34.86,
+    "longitude": -111.76
+   },
+   "price": {
+    "nightly_cents": 25400,
+    "cleaning_fee_cents": 0
+   },
+   "beds": 3,
+   "bedrooms": 2,
+   "bathrooms": 2,
+   "max_guests": 6,
+   "minimum_nights": 2,
+   "summary": "Red rock views from the back patio.",
+   "description": "Sample listing used for debug builds.\n\nQuiet street, ten minutes from the trailheads, with a kitchen that is stocked for cooking in.",
+   "amenities": [
+    "free_parking",
+    "fast_wifi",
+    "washer",
+    "dryer",
+    "air_conditioning",
+    "bbq_area",
+    "dishwasher",
+    "hot_water",
+    "first_aid_kit",
+    "fire_extinguisher",
+    "carbon_monoxide_detector"
+   ],
+   "rules": [
+    {
+     "title": "No smoking"
+    },
+    {
+     "title": "Quiet hours 10 PM to 7 AM"
+    }
+   ],
+   "rules_set": true,
+   "check_in_time": "15:00",
+   "check_out_time": "11:00",
+   "photos": [
+    {
+     "url": "file:///android_asset/fixtures/photo_a.jpg",
+     "card_url": "file:///android_asset/fixtures/photo_a.jpg",
+     "alt_text": "Exterior",
+     "position": 0
+    },
+    {
+     "url": "file:///android_asset/fixtures/photo_b.jpg",
+     "card_url": "file:///android_asset/fixtures/photo_b.jpg",
+     "alt_text": "Bedroom 1",
+     "position": 1
+    }
+   ],
+   "cash_back": [
+    {
+     "key": "kitchen",
+     "label": "Kitchen",
+     "amount_cents": 5000,
+     "chores": [
+      "run_dishwasher",
+      "empty_fridge",
+      "wipe_counters"
+     ]
+    },
+    {
+     "key": "beds_towels",
+     "label": "Beds & towels",
+     "amount_cents": 5000,
+     "chores": [
+      "strip_beds",
+      "towels_in_hamper"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fixture-4",
+   "title": "Creekside casita",
+   "type": "entire_place",
+   "property_type": "house",
+   "host_name": "Maya",
+   "created_at": "2025-03-02T00:00:00Z",
+   "published_at": "2026-01-04T00:00:00Z",
+   "location": {
+    "city": "Sedona",
+    "region": "Arizona",
+    "latitude": 34.86,
+    "longitude": -111.76
+   },
+   "price": {
+    "nightly_cents": 21200,
+    "cleaning_fee_cents": 0
+   },
+   "beds": 2,
+   "bedrooms": 2,
+   "bathrooms": 2,
+   "max_guests": 6,
+   "minimum_nights": 2,
+   "summary": "Red rock views from the back patio.",
+   "description": "Sample listing used for debug builds.\n\nQuiet street, ten minutes from the trailheads, with a kitchen that is stocked for cooking in.",
+   "amenities": [
+    "free_parking",
+    "fast_wifi",
+    "washer",
+    "dryer",
+    "air_conditioning",
+    "bbq_area",
+    "dishwasher",
+    "hot_water",
+    "first_aid_kit",
+    "fire_extinguisher",
+    "carbon_monoxide_detector"
+   ],
+   "rules": [
+    {
+     "title": "No smoking"
+    },
+    {
+     "title": "Quiet hours 10 PM to 7 AM"
+    }
+   ],
+   "rules_set": true,
+   "check_in_time": "15:00",
+   "check_out_time": "11:00",
+   "photos": [
+    {
+     "url": "file:///android_asset/fixtures/photo_b.jpg",
+     "card_url": "file:///android_asset/fixtures/photo_b.jpg",
+     "alt_text": "Exterior",
+     "position": 0
+    }
+   ],
+   "cash_back": [
+    {
+     "key": "kitchen",
+     "label": "Kitchen",
+     "amount_cents": 5000,
+     "chores": [
+      "run_dishwasher",
+      "empty_fridge",
+      "wipe_counters"
+     ]
+    },
+    {
+     "key": "beds_towels",
+     "label": "Beds & towels",
+     "amount_cents": 5000,
+     "chores": [
+      "strip_beds",
+      "towels_in_hamper"
+     ]
+    }
+   ],
+   "rating": {
+    "average": 4.9,
+    "count": 41
+   }
+  },
+  {
+   "id": "fixture-5",
+   "title": "Smoky ridge cabin",
+   "type": "entire_place",
+   "property_type": "house",
+   "host_name": "Maya",
+   "created_at": "2025-03-02T00:00:00Z",
+   "published_at": "2026-01-04T00:00:00Z",
+   "location": {
+    "city": "Gatlinburg",
+    "region": "Tennessee",
+    "latitude": 34.86,
+    "longitude": -111.76
+   },
+   "price": {
+    "nightly_cents": 18900,
+    "cleaning_fee_cents": 0
+   },
+   "beds": 3,
+   "bedrooms": 2,
+   "bathrooms": 2,
+   "max_guests": 6,
+   "minimum_nights": 2,
+   "summary": "Red rock views from the back patio.",
+   "description": "Sample listing used for debug builds.\n\nQuiet street, ten minutes from the trailheads, with a kitchen that is stocked for cooking in.",
+   "amenities": [
+    "free_parking",
+    "fast_wifi",
+    "washer",
+    "dryer",
+    "air_conditioning",
+    "bbq_area",
+    "dishwasher",
+    "hot_water",
+    "first_aid_kit",
+    "fire_extinguisher",
+    "carbon_monoxide_detector"
+   ],
+   "rules": [
+    {
+     "title": "No smoking"
+    },
+    {
+     "title": "Quiet hours 10 PM to 7 AM"
+    }
+   ],
+   "rules_set": true,
+   "check_in_time": "15:00",
+   "check_out_time": "11:00",
+   "photos": [
+    {
+     "url": "file:///android_asset/fixtures/photo_b.jpg",
+     "card_url": "file:///android_asset/fixtures/photo_b.jpg",
+     "alt_text": "Exterior",
+     "position": 0
+    },
+    {
+     "url": "file:///android_asset/fixtures/photo_a.jpg",
+     "card_url": "file:///android_asset/fixtures/photo_a.jpg",
+     "alt_text": "Bedroom 1",
+     "position": 1
+    }
+   ],
+   "cash_back": [
+    {
+     "key": "kitchen",
+     "label": "Kitchen",
+     "amount_cents": 5000,
+     "chores": [
+      "run_dishwasher",
+      "empty_fridge",
+      "wipe_counters"
+     ]
+    },
+    {
+     "key": "beds_towels",
+     "label": "Beds & towels",
+     "amount_cents": 5000,
+     "chores": [
+      "strip_beds",
+      "towels_in_hamper"
+     ]
+    }
+   ],
+   "rating": {
+    "average": 4.8,
+    "count": 17
+   }
+  },
+  {
+   "id": "fixture-6",
+   "title": "Old town apartment",
+   "type": "entire_place",
+   "property_type": "house",
+   "host_name": "Maya",
+   "created_at": "2025-03-02T00:00:00Z",
+   "published_at": "2026-01-04T00:00:00Z",
+   "location": {
+    "city": "Knoxville",
+    "region": "Tennessee",
+    "latitude": 34.86,
+    "longitude": -111.76
+   },
+   "price": {
+    "nightly_cents": 12100,
+    "cleaning_fee_cents": 0
+   },
+   "beds": 1,
+   "bedrooms": 2,
+   "bathrooms": 2,
+   "max_guests": 6,
+   "minimum_nights": 2,
+   "summary": "Red rock views from the back patio.",
+   "description": "Sample listing used for debug builds.\n\nQuiet street, ten minutes from the trailheads, with a kitchen that is stocked for cooking in.",
+   "amenities": [
+    "free_parking",
+    "fast_wifi",
+    "washer",
+    "dryer",
+    "air_conditioning",
+    "bbq_area",
+    "dishwasher",
+    "hot_water",
+    "first_aid_kit",
+    "fire_extinguisher",
+    "carbon_monoxide_detector"
+   ],
+   "rules": [
+    {
+     "title": "No smoking"
+    },
+    {
+     "title": "Quiet hours 10 PM to 7 AM"
+    }
+   ],
+   "rules_set": true,
+   "check_in_time": "15:00",
+   "check_out_time": "11:00",
+   "photos": [
+    {
+     "url": "file:///android_asset/fixtures/photo_a.jpg",
+     "card_url": "file:///android_asset/fixtures/photo_a.jpg",
+     "alt_text": "Exterior",
+     "position": 0
+    }
+   ],
+   "cash_back": [
+    {
+     "key": "kitchen",
+     "label": "Kitchen",
+     "amount_cents": 5000,
+     "chores": [
+      "run_dishwasher",
+      "empty_fridge",
+      "wipe_counters"
+     ]
+    },
+    {
+     "key": "beds_towels",
+     "label": "Beds & towels",
+     "amount_cents": 5000,
+     "chores": [
+      "strip_beds",
+      "towels_in_hamper"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fixture-7",
+   "title": "Lakeside cottage",
+   "type": "entire_place",
+   "property_type": "house",
+   "host_name": "Maya",
+   "created_at": "2025-03-02T00:00:00Z",
+   "published_at": "2026-01-04T00:00:00Z",
+   "location": {
+    "city": "Traverse City",
+    "region": "Michigan",
+    "latitude": 34.86,
+    "longitude": -111.76
+   },
+   "price": {
+    "nightly_cents": 23300,
+    "cleaning_fee_cents": 0
+   },
+   "beds": 3,
+   "bedrooms": 2,
+   "bathrooms": 2,
+   "max_guests": 6,
+   "minimum_nights": 2,
+   "summary": "Red rock views from the back patio.",
+   "description": "Sample listing used for debug builds.\n\nQuiet street, ten minutes from the trailheads, with a kitchen that is stocked for cooking in.",
+   "amenities": [
+    "free_parking",
+    "fast_wifi",
+    "washer",
+    "dryer",
+    "air_conditioning",
+    "bbq_area",
+    "dishwasher",
+    "hot_water",
+    "first_aid_kit",
+    "fire_extinguisher",
+    "carbon_monoxide_detector"
+   ],
+   "rules": [
+    {
+     "title": "No smoking"
+    },
+    {
+     "title": "Quiet hours 10 PM to 7 AM"
+    }
+   ],
+   "rules_set": true,
+   "check_in_time": "15:00",
+   "check_out_time": "11:00",
+   "photos": [
+    {
+     "url": "file:///android_asset/fixtures/photo_a.jpg",
+     "card_url": "file:///android_asset/fixtures/photo_a.jpg",
+     "alt_text": "Exterior",
+     "position": 0
+    },
+    {
+     "url": "file:///android_asset/fixtures/photo_b.jpg",
+     "card_url": "file:///android_asset/fixtures/photo_b.jpg",
+     "alt_text": "Bedroom 1",
+     "position": 1
+    }
+   ],
+   "cash_back": [
+    {
+     "key": "kitchen",
+     "label": "Kitchen",
+     "amount_cents": 5000,
+     "chores": [
+      "run_dishwasher",
+      "empty_fridge",
+      "wipe_counters"
+     ]
+    },
+    {
+     "key": "beds_towels",
+     "label": "Beds & towels",
+     "amount_cents": 5000,
+     "chores": [
+      "strip_beds",
+      "towels_in_hamper"
+     ]
+    }
+   ],
+   "rating": {
+    "average": 5.0,
+    "count": 3
+   }
+  }
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "sample-booking-1": {
+  "booking_id": "sample-booking-1",
+  "listing_id": "fixture-1",
+  "listing_title": "Emerald Escape",
+  "role": "guest",
+  "phase": "arrival_ready",
+  "starts_on": "2026-12-11",
+  "ends_on": "2026-12-14",
+  "check_in_at": "2026-12-11T22:00:00Z",
+  "check_out_at": "2026-12-14T18:00:00Z",
+  "arrival_opens_at": "2026-11-28T22:00:00Z",
+  "time_zone": "America/Phoenix",
+  "can_check_in": false,
+  "can_check_out": false,
+  "address": {
+   "line1": "100 Sample Road",
+   "line2": "",
+   "city": "Sedona",
+   "region": "AZ",
+   "postal_code": "86336",
+   "country_code": "US"
+  },
+  "arrival": {
+   "entry_instructions": "The keypad is beside the front door.",
+   "entry_code": "4821",
+   "wifi_name": "SampleHouse",
+   "wifi_password": "sample-wifi",
+   "checkout_instructions": "Leave towels in the hamper and lock the door."
+  }
+ }
+}
