@@ -2,6 +2,7 @@ package com.betterguests.app.data
 
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.time.LocalDate
 
 interface StaysSource {
     suspend fun stays(): List<Stay>
@@ -11,6 +12,8 @@ interface StaysSource {
     suspend fun reviews(id: String): List<Review>
 
     suspend fun bookedDates(id: String): List<BookedRange>
+
+    suspend fun quote(id: String, startsOn: LocalDate, endsOn: LocalDate): Quote
 }
 
 class HttpStaysSource(private val api: ApiClient) : StaysSource {
@@ -31,4 +34,8 @@ class HttpStaysSource(private val api: ApiClient) : StaysSource {
 
     override suspend fun bookedDates(id: String): List<BookedRange> =
         parseBookedDates(api.get("/api/v1/listings/${encodeSegment(id)}/booked-dates"))
+
+    override suspend fun quote(id: String, startsOn: LocalDate, endsOn: LocalDate): Quote = parseQuote(
+        api.get("/api/v1/listings/${encodeSegment(id)}/quote?starts_on=$startsOn&ends_on=$endsOn"),
+    )
 }

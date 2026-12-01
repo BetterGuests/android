@@ -55,17 +55,17 @@ import com.betterguests.app.data.signInProviders
 import com.betterguests.ui.BG
 import com.betterguests.ui.BGAvatar
 import com.betterguests.ui.BGAvatarSize
-import com.betterguests.ui.BGBanner
-import com.betterguests.ui.BGBannerTone
 import com.betterguests.ui.BGButton
 import com.betterguests.ui.BGButtonSize
 import com.betterguests.ui.BGButtonVariant
 import com.betterguests.ui.BGDivider
+import com.betterguests.ui.BGErrorToast
 import com.betterguests.ui.BGOtpInput
 import com.betterguests.ui.BGProvider
 import com.betterguests.ui.BGSocialButton
 import com.betterguests.ui.BGTextField
 import com.betterguests.ui.BGTopBar
+import com.betterguests.ui.rememberBGErrorToast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -192,11 +192,12 @@ private class AuthFormState(
 }
 
 @Composable
-fun AuthScreen(auth: AuthGateway, onClose: () -> Unit, onNotice: (String) -> Unit) {
+fun AuthScreen(auth: AuthGateway, onClose: () -> Unit) {
     val ready by auth.ready.collectAsStateWithLifecycle()
     val user by auth.user.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val form = remember(auth) { AuthFormState(auth, scope, onNotice) }
+    val toast = rememberBGErrorToast()
+    val form = remember(auth) { AuthFormState(auth, scope, toast::show) }
     val current = user
     val welcome = form.remembered.takeIf { form.showWelcome }
     val verification = form.verification
@@ -207,10 +208,11 @@ fun AuthScreen(auth: AuthGateway, onClose: () -> Unit, onNotice: (String) -> Uni
     LaunchedEffect(ready) {
         if (!ready) {
             delay(LOAD_TIMEOUT_MS)
-            onNotice(SLOW_LOAD_MESSAGE)
+            toast.show(SLOW_LOAD_MESSAGE)
         }
     }
     BackHandler(enabled = current == null && verification != null) { form.back() }
+    BGErrorToast(toast)
 
     val title = when {
         current != null && current.needsName -> "Finish your account"
@@ -376,21 +378,20 @@ private fun NameStep(auth: AuthGateway, initialFirst: String, initialLast: Strin
     var firstName by rememberSaveable { mutableStateOf(initialFirst) }
     var lastName by rememberSaveable { mutableStateOf(initialLast) }
     var saving by remember { mutableStateOf(false) }
-    var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    val toast = rememberBGErrorToast()
     val scope = rememberCoroutineScope()
     val save = save@{
         if (saving) return@save
         if (firstName.isBlank() || lastName.isBlank()) {
-            problem = NAME_REQUIRED
+            toast.show(NAME_REQUIRED)
             return@save
         }
         saving = true
-        problem = null
         scope.launch {
             try {
                 auth.saveName(firstName.trim(), lastName.trim())
             } catch (failure: AuthFailure) {
-                problem = failure.detail.ifEmpty { NAME_FAILED }
+                toast.show(failure.detail.ifEmpty { NAME_FAILED })
             } finally {
                 saving = false
             }
@@ -398,7 +399,7 @@ private fun NameStep(auth: AuthGateway, initialFirst: String, initialLast: Strin
         Unit
     }
     Lead("Your name shows on your booking request.")
-    problem?.let { BGBanner(tone = BGBannerTone.Error, message = it) }
+    BGErrorToast(toast)
     BGTextField(
         value = firstName,
         onValueChange = { firstName = it },

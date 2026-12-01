@@ -21,6 +21,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,8 +31,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -40,13 +43,18 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.betterguests.app.R
 import com.betterguests.app.data.BookedRange
 import com.betterguests.app.data.DateSelection
 import com.betterguests.app.data.GuestCounts
+import com.betterguests.app.data.Quote
 import com.betterguests.app.data.Stay
 import com.betterguests.app.data.cancellationNote
 import com.betterguests.app.data.cancellationTerms
-import com.betterguests.app.data.formatMoney
+import com.betterguests.app.data.estimatedPrice
+import com.betterguests.app.data.formatCents
+import com.betterguests.app.data.nightsCount
+import com.betterguests.app.data.quotedPrice
 import com.betterguests.ui.BG
 import com.betterguests.ui.BGBanner
 import com.betterguests.ui.BGButton
@@ -54,14 +62,15 @@ import com.betterguests.ui.BGButtonSize
 import com.betterguests.ui.BGButtonVariant
 import com.betterguests.ui.BGCloseButton
 import com.betterguests.ui.BGDivider
+import com.betterguests.ui.BGErrorToast
 import com.betterguests.ui.BGRadius
-import com.betterguests.ui.BGSkeleton
 import com.betterguests.ui.BGTopBar
 import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.launch
 
 private const val PARTY_LIMIT = 16
+private const val CENTS_PER_DOLLAR = 100
 
 data class BookingPage(val stay: Stay, val booked: List<BookedRange>?)
 
@@ -73,6 +82,7 @@ private val Stay.petsAllowed: Boolean
 @Composable
 fun BookingScreen(
     model: LoadViewModel<BookingPage?>,
+    quotes: QuoteViewModel,
     initialDates: DateSelection,
     initialParty: GuestCounts,
     signedIn: Boolean,
@@ -88,19 +98,21 @@ fun BookingScreen(
             close = true,
         )
         when (val state = load) {
-            Load.Loading -> BGSkeleton(Modifier.fillMaxWidth().padding(16.dp).height(420.dp), radius = 22.dp)
-            Load.Failed -> StateScreen(
+            Load.Loading -> BookingSkeleton()
+            Load.Failed -> EmptyState(
+                R.drawable.empty_lantern,
                 "Booking didn't load",
                 "Check your connection and try again.",
+                Modifier.fillMaxSize(),
                 actionLabel = "Try again",
                 onAction = model::refresh,
             )
             is Load.Ready -> {
                 val page = state.value
                 if (page == null) {
-                    StateScreen("Stay not found", "It may have been removed.")
+                    EmptyState(R.drawable.empty_compass, "Stay not found", "It may have been removed.", Modifier.fillMaxSize())
                 } else {
-                    BookingForm(page, initialDates, initialParty, signedIn, onUnavailable)
+                    BookingForm(page, quotes, initialDates, initialParty, signedIn, onUnavailable)
                 }
             }
         }
@@ -111,6 +123,7 @@ fun BookingScreen(
 @Composable
 private fun BookingForm(
     page: BookingPage,
+    quotes: QuoteViewModel,
     initialDates: DateSelection,
     initialParty: GuestCounts,
     signedIn: Boolean,
@@ -131,8 +144,27 @@ private fun BookingForm(
     var editor by remember { mutableStateOf<BookingEditor?>(null) }
     val start = dates.start
     val end = dates.end
+    val dated by quotes.quote.collectAsStateWithLifecycle()
+    LaunchedEffect(dates) { quotes.choose(dates) }
+    val quoteLoad: Load<Quote>? = if (start != null && end != null) {
+        dated?.takeIf { it.dates == dates }?.load ?: Load.Loading
+    } else {
+        null
+    }
+    val quote = (quoteLoad as? Load.Ready)?.value
+    val quoting = quoteLoad == Load.Loading
+    val stayMinimum = quote?.minimumNights ?: minimumNights
+    val tooShort = !quoting && dates.nights in 1 until stayMinimum
+    val cleaningFeeCents = quote?.cleaningFeeCents ?: Math.round(stay.cleaningFee * CENTS_PER_DOLLAR)
+    val price = when {
+        quoting || dates.nights <= 0 -> null
+        quote != null -> quotedPrice(quote)
+        else -> stay.nightly?.let {
+            estimatedPrice(Math.round(it * CENTS_PER_DOLLAR), dates.nights, cleaningFeeCents)
+        }
+    }
     val bookable = start != null && end != null && stay.nightly != null &&
-        dates.nights >= minimumNights && start >= LocalDate.now() &&
+        !quoting && !tooShort && start >= LocalDate.now() &&
         booked.none { it.overlaps(start, end) } && party.seated <= maximumGuests
 
     Column(
@@ -167,29 +199,26 @@ private fun BookingForm(
                         style = type(14.sp),
                     )
                 }
-                Text(cancellationTerms(stay.cleaningFee > 0), style = type(13.sp, BG.colors.ink2, lineHeight = 19.sp))
+                Text(cancellationTerms(cleaningFeeCents > 0), style = type(13.sp, BG.colors.ink2, lineHeight = 19.sp))
             }
             BGDivider()
             Changeable("Dates", if (end == null) "Add dates" else dates.summary, "Change dates") {
                 editor = BookingEditor.Dates
             }
-            if (page.booked == null) {
-                Text("We could not check which dates are taken.", style = type(13.sp, BG.colors.error))
-            }
+            BGErrorToast("We could not check which dates are taken.".takeIf { page.booked == null })
             BGDivider()
             Changeable("Guests", party.summary, "Change guests") { editor = BookingEditor.Guests }
         }
         Card {
             Heading("Price details")
-            val nightly = stay.nightly
-            if (nightly != null && dates.nights > 0) {
-                val nightsTotal = nightly * dates.nights
-                val nightsWord = if (dates.nights == 1) "night" else "nights"
-                PriceLine("${dates.nights} $nightsWord × ${formatMoney(nightly)}", formatMoney(nightsTotal))
-                if (stay.cleaningFee > 0) PriceLine("Cleaning fee", formatMoney(stay.cleaningFee))
+            if (quoting) {
+                PriceSkeleton()
+            } else if (price != null) {
+                PriceLine(price.line, formatCents(price.stayCents))
+                if (price.cleaningFeeCents > 0) PriceLine("Cleaning fee", formatCents(price.cleaningFeeCents))
                 BGDivider()
-                PriceLine("Total USD", formatMoney(nightsTotal + stay.cleaningFee), FontWeight.SemiBold)
-                if (stay.cleaningFee > 0) {
+                PriceLine("Total USD", formatCents(price.totalCents), FontWeight.SemiBold)
+                if (price.cleaningFeeCents > 0) {
                     Text(
                         "Send a photo of each chore from checkout day, within 24 hours of checkout, to get the " +
                             "cleaning fee back. It counts unless your host rejects it. Your host keeps the share for " +
@@ -205,6 +234,13 @@ private fun BookingForm(
                         "Pick your dates to see your total."
                     },
                     style = type(14.sp, BG.colors.ink2),
+                )
+            }
+            if (tooShort) {
+                Text(
+                    "This stay needs at least ${nightsCount(stayMinimum)}.",
+                    style = type(14.sp, BG.colors.error),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }
@@ -228,6 +264,7 @@ private fun BookingForm(
                     )
                 },
                 enabled = bookable,
+                size = BGButtonSize.Md,
                 fullWidth = true,
             )
         }
@@ -244,8 +281,7 @@ private fun BookingForm(
             sheetState = sheet,
             containerColor = BG.colors.ground,
             shape = RoundedCornerShape(topStart = BGRadius.sheet, topEnd = BGRadius.sheet),
-            dragHandle = null,
-            sheetGesturesEnabled = false,
+            dragHandle = { SheetPill() },
         ) {
             when (open) {
                 BookingEditor.Dates -> Column(
@@ -290,7 +326,7 @@ private fun BookingForm(
 @Composable
 private fun Card(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().liftedCard(RoundedCornerShape(22.dp)).padding(16.dp),
+        Modifier.fillMaxWidth().liftedCard(RoundedCornerShape(BGRadius.actionCard)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         content = content,
     )

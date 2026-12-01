@@ -14,7 +14,7 @@ enum class BookingStatus(val key: String, val tripLabel: String, val threadLabel
     Declined("declined", "Declined", "Declined"),
     Pending("pending", "Ready to pay", "Awaiting payment"),
     Confirmed("confirmed", "Confirmed", "Confirmed"),
-    Cancelled("cancelled", "Cancelled", "Canceled"),
+    Cancelled("cancelled", "Canceled", "Canceled"),
     Completed("completed", "Finished", "Completed"),
     ;
 
@@ -33,6 +33,7 @@ data class Booking(
     val endsOn: String,
     val nights: Int,
     val nightlyPriceCents: Long,
+    val stayCents: Long,
     val cleaningFeeCents: Long,
     val totalCents: Long,
     val listingTitle: String,
@@ -41,7 +42,9 @@ data class Booking(
     val guestName: String,
     val declineReason: String,
     val guestVerified: Boolean,
-)
+) {
+    val stayLine: String get() = stayLine(nightlyPriceCents, stayCents, nights)
+}
 
 data class Address(val line1: String, val line2: String, val city: String, val region: String, val postalCode: String) {
     val lines: List<String> = listOf(
@@ -83,6 +86,11 @@ private fun parseBookingJson(json: JSONObject) = Booking(
     endsOn = json.text("ends_on").take(10),
     nights = json.optInt("nights"),
     nightlyPriceCents = json.optLong("nightly_price_cents"),
+    stayCents = if (json.isNull("stay_cents")) {
+        json.optLong("nightly_price_cents") * json.optInt("nights")
+    } else {
+        json.optLong("stay_cents")
+    },
     cleaningFeeCents = json.optLong("cleaning_fee_cents"),
     totalCents = json.optLong("total_cents"),
     listingTitle = json.text("listing_title"),
@@ -150,7 +158,12 @@ fun formatMoment(iso: String, timeZone: String): String {
 
 fun formatCents(cents: Long): String = formatMoney(cents / CENTS_PER_DOLLAR)
 
-data class TripGroups(val now: List<Booking>, val upcoming: List<Booking>, val past: List<Booking>)
+data class TripGroups(
+    val now: List<Booking>,
+    val upcoming: List<Booking>,
+    val past: List<Booking>,
+    val cancelled: List<Booking>,
+)
 
 private val openStatuses = setOf(BookingStatus.Requested, BookingStatus.Pending, BookingStatus.Confirmed)
 
@@ -160,7 +173,8 @@ fun groupTrips(bookings: List<Booking>, today: String): TripGroups {
     val (now, upcoming) = open.sortedBy(Booking::startsOn)
         .partition { it.status == BookingStatus.Confirmed && it.startsOn <= today }
     val past = mine.filter { it !in open && it.status != BookingStatus.Cancelled }.sortedByDescending(Booking::endsOn)
-    return TripGroups(now, upcoming, past)
+    val cancelled = mine.filter { it.status == BookingStatus.Cancelled }.sortedByDescending(Booking::startsOn)
+    return TripGroups(now, upcoming, past, cancelled)
 }
 
 enum class TripAction { None, Pay, CheckIn, Checkout, Rebook }
@@ -277,7 +291,7 @@ private fun stepsFor(booking: Booking, stay: TripStay?): List<TripStep> {
     }
 }
 
-private fun totalLabel(booking: Booking): String = when {
+internal fun totalLabel(booking: Booking): String = when {
     booking.status == BookingStatus.Cancelled || booking.status == BookingStatus.Declined -> "Total"
     booking.paymentStatus == "succeeded" -> "Total paid"
     booking.paymentStatus == "authorized" -> "Total on hold"

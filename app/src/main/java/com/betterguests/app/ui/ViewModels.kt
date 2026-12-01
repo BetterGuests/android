@@ -4,11 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.betterguests.app.data.DateSelection
 import com.betterguests.app.data.GuestCounts
+import com.betterguests.app.data.Quote
 import com.betterguests.app.data.Review
 import com.betterguests.app.data.Stay
+import com.betterguests.app.data.StayFilters
 import com.betterguests.app.data.StaysSource
 import com.betterguests.app.data.groupByRegion
 import java.io.IOException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -54,6 +57,12 @@ class ExploreViewModel(private val source: StaysSource) : ViewModel() {
     val stays: StateFlow<Load<List<Stay>>> = mutableStays
 
     val criteria = MutableStateFlow(SearchCriteria())
+    val filters = MutableStateFlow(StayFilters())
+
+    fun clearSearch() {
+        criteria.value = SearchCriteria()
+        filters.value = StayFilters()
+    }
 
     init {
         refresh()
@@ -95,6 +104,35 @@ class StayViewModel(private val source: StaysSource, private val id: String) : V
             } catch (_: IOException) {
                 Load.Failed
             }
+        }
+    }
+}
+
+data class DatedQuote(val dates: DateSelection, val load: Load<Quote>)
+
+class QuoteViewModel(private val source: StaysSource, private val id: String) : ViewModel() {
+    private val mutableQuote = MutableStateFlow<DatedQuote?>(null)
+    val quote: StateFlow<DatedQuote?> = mutableQuote
+    private var request: Job? = null
+
+    fun choose(dates: DateSelection) {
+        val current = mutableQuote.value
+        if (current?.dates == dates && current.load != Load.Failed) return
+        request?.cancel()
+        val start = dates.start
+        val end = dates.end
+        if (start == null || end == null) {
+            mutableQuote.value = null
+            return
+        }
+        mutableQuote.value = DatedQuote(dates, Load.Loading)
+        request = viewModelScope.launch {
+            val load = try {
+                Load.Ready(source.quote(id, start, end))
+            } catch (_: IOException) {
+                Load.Failed
+            }
+            mutableQuote.value = DatedQuote(dates, load)
         }
     }
 }

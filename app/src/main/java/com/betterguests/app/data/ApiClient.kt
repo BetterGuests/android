@@ -9,31 +9,103 @@ import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 
-class ApiException(val status: Int, message: String) : IOException(message)
+class ApiException(
+    val status: Int,
+    message: String,
+    val code: String = "",
+    val body: JSONObject = JSONObject(),
+    cause: Throwable? = null,
+) : IOException(message, cause) {
+    companion object {
+        const val UNREACHABLE = 0
+    }
+}
 
-private const val TIMEOUT_MS = 15_000
+private const val CONNECT_TIMEOUT_MS = 15_000
+private const val READ_TIMEOUT_MS = 15_000
+private const val WRITE_TIMEOUT_MS = 40_000
+private const val NO_SERVER = "No server address is set."
+private const val UNREACHABLE_SERVER = "We could not reach the server."
+private const val UNREADABLE_RESPONSE = "The server sent an unreadable response."
 
 fun encodeSegment(segment: String): String = URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
+
+private enum class Method(val isWrite: Boolean) {
+    GET(false),
+    POST(true),
+    PUT(true),
+    DELETE(true),
+}
+
+private class HttpReply(val status: Int, val text: String)
 
 class ApiClient(baseUrl: String, private val token: (suspend () -> String?)? = null) {
     private val base = baseUrl.trimEnd('/')
 
-    suspend fun get(path: String): JSONObject = withContext(Dispatchers.IO) {
-        if (base.isEmpty()) throw ApiException(0, "No server address is set.")
-        val bearer = token?.invoke()
+    suspend fun get(path: String): JSONObject {
+        val reply = send(Method.GET, path)
+        return readJson(reply.text)
+    }
+
+    suspend fun post(path: String, body: JSONObject? = null): JSONObject = write(Method.POST, path, body)
+
+    suspend fun put(path: String, body: JSONObject? = null): JSONObject = write(Method.PUT, path, body)
+
+    suspend fun delete(path: String) {
+        send(Method.DELETE, path)
+    }
+
+    private suspend fun write(method: Method, path: String, body: JSONObject?): JSONObject {
+        val reply = send(method, path, body)
+        return if (reply.text.isBlank()) JSONObject() else readJson(reply.text)
+    }
+
+    private suspend fun send(method: Method, path: String, body: JSONObject? = null): HttpReply =
+        withContext(Dispatchers.IO) {
+            if (base.isEmpty()) throw ApiException(ApiException.UNREACHABLE, NO_SERVER)
+            val bearer = token?.invoke()
+            val reply = try {
+                exchange(method, path, body, bearer)
+            } catch (failure: IOException) {
+                throw ApiException(ApiException.UNREACHABLE, UNREACHABLE_SERVER, cause = failure)
+            }
+            if (reply.status !in 200..299) throw refusal(reply)
+            reply
+        }
+
+    private fun exchange(method: Method, path: String, body: JSONObject?, bearer: String?): HttpReply {
         val connection = URL(base + path).openConnection() as HttpURLConnection
         try {
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
+            connection.requestMethod = method.name
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = if (method.isWrite) WRITE_TIMEOUT_MS else READ_TIMEOUT_MS
             connection.setRequestProperty("Accept", "application/json")
             if (bearer != null) connection.setRequestProperty("Authorization", "Bearer $bearer")
+            if (method == Method.POST || method == Method.PUT) connection.upload(body)
             val status = connection.responseCode
-            if (status !in 200..299) throw ApiException(status, "Request failed")
-            JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-        } catch (failure: JSONException) {
-            throw IOException("The server sent an unreadable response.", failure)
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            return HttpReply(status, stream?.bufferedReader()?.use { it.readText() }.orEmpty())
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun HttpURLConnection.upload(body: JSONObject?) {
+        val bytes = body?.toString()?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
+        if (body != null) setRequestProperty("Content-Type", "application/json")
+        doOutput = true
+        setFixedLengthStreamingMode(bytes.size)
+        outputStream.use { it.write(bytes) }
+    }
+
+    private fun refusal(reply: HttpReply): ApiException {
+        val body = runCatching { JSONObject(reply.text) }.getOrElse { JSONObject() }
+        return ApiException(reply.status, body.text("error"), body.text("code"), body)
+    }
+
+    private fun readJson(text: String): JSONObject = try {
+        JSONObject(text)
+    } catch (failure: JSONException) {
+        throw IOException(UNREADABLE_RESPONSE, failure)
     }
 }

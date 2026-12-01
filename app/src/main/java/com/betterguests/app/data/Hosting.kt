@@ -33,6 +33,7 @@ data class HostCashBack(
     val settlesAt: String,
     val settled: Boolean,
     val bundles: List<ChoreBundle>,
+    val refundStatus: String = "",
 ) {
     val moneyBackName: String = if (cleaningFeeCents > 0) "Cleaning fee" else "Cash back"
 
@@ -40,7 +41,29 @@ data class HostCashBack(
         bundle.tasks.filter(ChoreTask::isWaiting).map { WaitingTask(bundle.label, it) }
     }
 
-    val hasReviewed: Boolean = bundles.any { bundle -> bundle.tasks.any { it.status != "todo" } }
+    val hasReviewed: Boolean = bundles.any { bundle ->
+        bundle.tasks.any { it.status == "approved" || it.status == "rejected" }
+    }
+
+    val isUndelivered: Boolean = refundStatus == "pending" || refundStatus == "failed"
+
+    val moneyBackLine: String = when {
+        !settled -> "$moneyBackName on track"
+        isUndelivered -> "$moneyBackName not yet delivered"
+        else -> "$moneyBackName returned"
+    }
+
+    val moneyBackCents: Long = if (settled && !isUndelivered) earnedCents else expectedCents
+
+    fun marking(submissionId: String, decision: PhotoDecision): HostCashBack = copy(
+        bundles = bundles.map { bundle ->
+            bundle.copy(
+                tasks = bundle.tasks.map {
+                    if (it.submissionId == submissionId) it.copy(status = decision.taskStatus) else it
+                },
+            )
+        },
+    )
 
     fun isReviewOpen(now: Instant = Instant.now()): Boolean {
         val deadline = runCatching { Instant.parse(settlesAt) }.getOrNull() ?: return false
@@ -55,6 +78,7 @@ fun parseHostCashBack(json: JSONObject): HostCashBack = HostCashBack(
     cleaningFeeCents = json.optLong("cleaning_fee_cents"),
     settlesAt = json.text("settles_at"),
     settled = json.text("settlement_status") == "settled",
+    refundStatus = json.text("cashback_refund"),
     bundles = json.optJSONArray("bundles").objects().map { bundle ->
         ChoreBundle(
             bundle.text("label"),

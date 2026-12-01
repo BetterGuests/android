@@ -52,7 +52,7 @@
    "last_message_preview": "Thanks for staying!",
    "unread_count": 0,
    "counterparty_reply_minutes": 20,
-   "can_delete": false,
+   "can_delete": true,
    "pinned": false,
    "stay_ended": true,
    "stay": {

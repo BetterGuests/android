@@ -56,7 +56,6 @@ import com.betterguests.ui.BGIcon
 import com.betterguests.ui.BGRadius
 import com.betterguests.ui.BGSegment
 import com.betterguests.ui.BGSegmented
-import com.betterguests.ui.BGSkeleton
 import com.betterguests.ui.BGTopBar
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -80,52 +79,55 @@ fun HostingScreen(
     onOpenListings: () -> Unit,
     onOpenStay: (String) -> Unit,
     onUnavailable: (String) -> Unit,
+    onOpenRequests: () -> Unit,
 ) {
     val load by model.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(OVERVIEW) }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(top = 12.dp, bottom = tabBarClearance),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-        BGSegmented(
-            listOf(BGSegment(OVERVIEW, "Overview"), BGSegment(PAYOUTS, "Payouts")),
-            tab,
-            { tab = it },
-            label = "Hosting",
-            modifier = Modifier.padding(horizontal = gutter),
-        )
-        when (val state = load) {
-            Load.Loading -> BGSkeleton(Modifier.fillMaxWidth().padding(horizontal = gutter).height(320.dp), radius = 22.dp)
-            Load.Failed -> StateScreen(
-                "Hosting did not load",
-                "Check your connection and try again.",
-                Modifier.height(360.dp),
-                "Try again",
-                model::refresh,
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            BGSegmented(
+                listOf(BGSegment(OVERVIEW, "Overview"), BGSegment(PAYOUTS, "Payouts")),
+                tab,
+                { tab = it },
+                label = "Hosting",
             )
-            is Load.Ready -> if (tab == PAYOUTS) {
-                EmptyState(
-                    R.drawable.empty_suitcase,
-                    "Payouts are not in the app yet",
-                    "See your earnings and set up payouts on the website.",
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(top = 12.dp, bottom = tabBarClearance),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            when (val state = load) {
+                Load.Loading -> HostingSkeleton(gutter)
+                Load.Failed -> EmptyState(
+                    R.drawable.empty_lantern,
+                    "Hosting did not load",
+                    "Check your connection and try again.",
+                    actionLabel = "Try again",
+                    onAction = model::refresh,
                 )
-            } else {
-                val hosting = state.value
-                Rail(hosting, onOpenStay, onOpenListings, onUnavailable)
-                Requests(hosting.overview.requests, onOpenReservation)
-                if (hosting.overview.stays.isEmpty()) {
+                is Load.Ready -> if (tab == PAYOUTS) {
                     EmptyState(
-                        R.drawable.empty_guests,
-                        "Nothing booked yet",
-                        "Publish a listing and its arrivals will show up here.",
+                        R.drawable.empty_suitcase,
+                        "Payouts are not in the app yet",
+                        "See your earnings and set up payouts on the website.",
                     )
                 } else {
-                    Week(hosting.overview, onOpenReservation)
+                    val hosting = state.value
+                    Rail(hosting, onOpenStay, onOpenListings, onUnavailable)
+                    Requests(hosting.overview.requests, onOpenReservation, onOpenRequests)
+                    if (hosting.overview.stays.isEmpty()) {
+                        EmptyState(
+                            R.drawable.empty_guests,
+                            "Nothing booked yet",
+                            "Publish a listing and bookings will show up here.",
+                        )
+                    } else {
+                        Week(hosting.overview, onOpenReservation)
+                    }
                 }
             }
         }
@@ -204,10 +206,23 @@ private fun SectionHeading(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Requests(requests: List<Booking>, onOpen: (String) -> Unit) {
+private fun Requests(requests: List<Booking>, onOpen: (String) -> Unit, onAnswer: () -> Unit) {
     if (requests.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeading("Waiting for your answer", Modifier.padding(horizontal = gutter))
+        Row(
+            Modifier.fillMaxWidth().padding(start = gutter, end = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionHeading("Booking requests", Modifier.weight(1f))
+            BGButton(
+                "See all",
+                onAnswer,
+                Modifier.semantics { contentDescription = "See all booking requests" },
+                variant = BGButtonVariant.Link,
+                size = BGButtonSize.Sm,
+            )
+        }
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = gutter, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -267,7 +282,7 @@ private fun Week(overview: HostOverview, onOpen: (String) -> Unit) {
                     }
                 }
             if (day.isEmpty) {
-                Text("Nobody arrives, leaves or stays this day.", style = type(14.sp, BG.colors.ink2))
+                Text("No guests on this day.", style = type(14.sp, BG.colors.ink2))
             }
         }
     }
@@ -285,7 +300,7 @@ private fun DayChip(day: LocalDate, picked: Boolean, busy: Boolean, onClick: () 
             .background(if (picked) colors.primary else colors.sunken)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics {
-                contentDescription = spokenDate.format(day) + if (busy) ", arrivals or departures" else ""
+                contentDescription = spokenDate.format(day) + if (busy) ", has check-ins or checkouts" else ""
                 selected = picked
             },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -326,13 +341,13 @@ fun HostListingsScreen(
     ) {
         BGTopBar(Modifier.padding(horizontal = gutter), title = "Listings", heading = true, onBack = onBack)
         when (val state = load) {
-            Load.Loading -> BGSkeleton(Modifier.fillMaxWidth().padding(horizontal = gutter).height(260.dp), radius = 22.dp)
-            Load.Failed -> StateScreen(
+            Load.Loading -> HostListingsSkeleton(gutter)
+            Load.Failed -> EmptyState(
+                R.drawable.empty_lantern,
                 "Listings did not load",
                 "Check your connection and try again.",
-                Modifier.height(360.dp),
-                "Try again",
-                model::refresh,
+                actionLabel = "Try again",
+                onAction = model::refresh,
             )
             is Load.Ready -> {
                 val hosting = state.value

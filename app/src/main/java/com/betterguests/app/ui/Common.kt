@@ -7,24 +7,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.betterguests.ui.BG
-import com.betterguests.ui.BGButton
-import com.betterguests.ui.BGButtonSize
-import com.betterguests.ui.BGButtonVariant
 
 @Composable
 fun type(
@@ -41,10 +38,21 @@ fun type(
 )
 
 @Composable
-fun RemotePhoto(url: String?, modifier: Modifier = Modifier, description: String? = null) {
+fun RemotePhoto(
+    url: String?,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    onError: () -> Unit = {},
+) {
     Box(modifier.background(BG.colors.sunken)) {
         if (url != null) {
-            AsyncImage(url, description, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            AsyncImage(
+                url,
+                description,
+                Modifier.fillMaxSize(),
+                onError = { onError() },
+                contentScale = ContentScale.Crop,
+            )
         }
     }
 }
@@ -57,22 +65,11 @@ fun StatusBarScrim(visible: Boolean, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun StateScreen(
-    title: String,
-    message: String,
-    modifier: Modifier = Modifier,
-    actionLabel: String? = null,
-    onAction: () -> Unit = {},
-) {
-    Column(
-        modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(title, style = type(24.sp, weight = FontWeight.Medium).copy(textAlign = TextAlign.Center))
-        Text(message, style = type(15.sp, BG.colors.ink2).copy(textAlign = TextAlign.Center))
-        if (actionLabel != null) {
-            BGButton(actionLabel, onAction, variant = BGButtonVariant.Secondary, size = BGButtonSize.Md)
-        }
-    }
+fun SheetPill() {
+    Box(
+        Modifier
+            .padding(top = 8.dp)
+            .size(width = 36.dp, height = 5.dp)
+            .background(BG.colors.clear, CircleShape),
+    )
 }

@@ -26,6 +26,15 @@ data class Review(val id: String, val author: String, val rating: Int, val comme
         }.getOrDefault("")
 }
 
+data class GeoPoint(val latitude: Double, val longitude: Double)
+
+private fun parsePoint(place: JSONObject): GeoPoint? {
+    val latitude = place.optDouble("latitude")
+    val longitude = place.optDouble("longitude")
+    if (latitude.isNaN() || longitude.isNaN() || (latitude == 0.0 && longitude == 0.0)) return null
+    return GeoPoint(latitude, longitude)
+}
+
 data class Stay(
     val id: String,
     val title: String,
@@ -54,6 +63,8 @@ data class Stay(
     val checkOutTime: String,
     val cashBack: List<CashBackGroup>?,
     val photos: List<Photo>,
+    val category: StayCategory = StayCategory.House,
+    val point: GeoPoint? = null,
 ) {
     val location: String = listOf(city, region).filter(String::isNotEmpty).joinToString(", ")
     val bedsLabel: String = "$beds ${if (beds == 1) "bed" else "beds"}"
@@ -115,6 +126,7 @@ fun parseStay(json: JSONObject): Stay {
         id = json.text("id"),
         title = json.text("title"),
         city = place.text("city"),
+        point = parsePoint(place),
         region = place.text("region"),
         type = json.text("property_type").let { if (it == "unique") "unique stay" else it.ifEmpty { "house" } },
         nightly = price?.let { it.optLong("nightly_cents") / CENTS_PER_DOLLAR },
@@ -141,10 +153,22 @@ fun parseStay(json: JSONObject): Stay {
             CashBackGroup(it.text("label"), it.optLong("amount_cents") / CENTS_PER_DOLLAR, it.optJSONArray("chores").strings())
         },
         photos = photos,
+        category = stayCategory(json.text("type"), json.text("property_type")),
     )
 }
 
+private fun stayCategory(type: String, propertyType: String): StayCategory = when {
+    type.isNotEmpty() && type != "entire_place" -> StayCategory.Room
+    propertyType == "unique" -> StayCategory.Unique
+    else -> StayCategory.House
+}
+
 fun parseStays(json: JSONObject): List<Stay> = json.optJSONArray("listings").objects().map(::parseStay)
+
+data class ReviewList(val count: Int, val reviews: List<Review>, val average: Double = 0.0)
+
+fun parseReviewList(json: JSONObject): ReviewList =
+    ReviewList(json.optInt("count"), parseReviews(json), json.optDouble("average", 0.0))
 
 fun parseReviews(json: JSONObject): List<Review> = json.optJSONArray("reviews").objects().map {
     Review(

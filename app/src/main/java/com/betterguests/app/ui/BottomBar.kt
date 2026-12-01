@@ -4,43 +4,56 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.betterguests.ui.BG
 import com.betterguests.ui.BGGlyph
 import com.betterguests.ui.BGIcon
 import com.betterguests.ui.BGMotion
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
 
 enum class Tab(val route: String, val label: String, val glyph: BGGlyph) {
     Explore("explore", "Explore", BGGlyph.Search),
+    Hosting("hosting", "Hosting", BGGlyph.House),
     Trips("trips", "Trips", BGGlyph.Calendar),
     Messages("messages", "Messages", BGGlyph.Chat),
-    Hosting("hosting", "Hosting", BGGlyph.House),
     Profile("profile", "Profile", BGGlyph.Profile),
     ;
 
@@ -50,11 +63,34 @@ enum class Tab(val route: String, val label: String, val glyph: BGGlyph) {
 }
 
 private const val SLIDE_MS = 260
+private const val GLASS_TINT_ALPHA = 0.55f
 
 @Composable
-fun BottomBar(tabs: List<Tab>, selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
-    val outer = RoundedCornerShape(18.dp)
-    val inner = RoundedCornerShape(16.dp)
+private fun TabPhoto(url: String, ring: Color) {
+    Box(
+        Modifier.size(33.dp).border(1.5.dp, ring, CircleShape).padding(3.5.dp),
+    ) {
+        RemotePhoto(url, Modifier.fillMaxSize().clip(CircleShape))
+    }
+}
+
+@Composable
+fun BottomBar(
+    tabs: List<Tab>,
+    selected: Tab,
+    onSelect: (Tab) -> Unit,
+    backdrop: HazeState,
+    modifier: Modifier = Modifier,
+    photoUrl: String? = null,
+) {
+    val outer = RoundedCornerShape(28.dp)
+    val inner = RoundedCornerShape(26.dp)
+
+    val tint = BG.colors.card.copy(alpha = GLASS_TINT_ALPHA)
+    val glass = GlassStyle {
+        tint(tint)
+        shape(outer)
+    }
 
     Box(
         modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
@@ -65,22 +101,47 @@ fun BottomBar(tabs: List<Tab>, selected: Tab, onSelect: (Tab) -> Unit, modifier:
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
                 .shadow(12.dp, outer)
-                .background(BG.colors.card, outer)
-                .border(1.dp, BG.colors.hairline, outer)
+                .clip(outer)
+                .hazeGlass(input = HazeInput.Sources(backdrop), style = glass)
+                .border(1.dp, Brush.verticalGradient(listOf(BG.colors.glassEdge, BG.colors.hairline)), outer)
                 .padding(2.dp),
         ) {
             val tabWidth = maxWidth / tabs.size
+            val density = LocalDensity.current
+            val tabWidthPx = with(density) { tabWidth.toPx() }
+            var dragX by remember { mutableStateOf<Float?>(null) }
+            val currentTabs by rememberUpdatedState(tabs)
+            val select by rememberUpdatedState(onSelect)
+            val hovered = dragX?.let { tabs[(it / tabWidthPx).toInt().coerceIn(0, tabs.lastIndex)] }
+            val shown = hovered ?: selected
+            val dragged = dragX?.let { x ->
+                with(density) { x.toDp() - tabWidth / 2 }.coerceIn(0.dp, tabWidth * tabs.lastIndex)
+            }
             val offset by animateDpAsState(
-                tabWidth * tabs.indexOf(selected).coerceAtLeast(0),
-                tween(SLIDE_MS, easing = BGMotion.cardEasing),
+                dragged ?: (tabWidth * tabs.indexOf(selected).coerceAtLeast(0)),
+                tween(if (dragged == null) SLIDE_MS else 0, easing = BGMotion.cardEasing),
                 label = "tabPill",
             )
             Box(Modifier.offset(x = offset).width(tabWidth).height(52.dp).background(BG.colors.primary, inner))
-            Row {
+            Row(
+                Modifier.pointerInput(tabWidthPx) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragX = it.x },
+                        onDragEnd = {
+                            dragX?.let { x ->
+                                select(currentTabs[(x / tabWidthPx).toInt().coerceIn(0, currentTabs.lastIndex)])
+                            }
+                            dragX = null
+                        },
+                        onDragCancel = { dragX = null },
+                        onHorizontalDrag = { change, _ -> dragX = change.position.x },
+                    )
+                },
+            ) {
                 tabs.forEach { tab ->
                     val active = tab == selected
-                    val color = if (active) BG.colors.onPrimary else BG.colors.ink
-                    Column(
+                    val color = if (tab == shown) BG.colors.onPrimary else BG.colors.ink
+                    Box(
                         Modifier
                             .width(tabWidth)
                             .height(52.dp)
@@ -90,17 +151,15 @@ fun BottomBar(tabs: List<Tab>, selected: Tab, onSelect: (Tab) -> Unit, modifier:
                                 indication = null,
                                 role = Role.Tab,
                                 onClick = { onSelect(tab) },
-                            ),
-                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                            )
+                            .semantics { contentDescription = tab.label },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        BGIcon(tab.glyph, color = color)
-                        Text(
-                            tab.label,
-                            style = type(13.sp, color, FontWeight.Medium),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (tab == Tab.Profile && photoUrl != null) {
+                            TabPhoto(photoUrl, ring = if (tab == shown) color else Color.Transparent)
+                        } else {
+                            BGIcon(tab.glyph, color = color)
+                        }
                     }
                 }
             }

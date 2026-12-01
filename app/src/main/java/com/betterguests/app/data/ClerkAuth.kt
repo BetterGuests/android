@@ -18,6 +18,7 @@ import com.clerk.api.sso.OAuthResult
 import com.clerk.api.sso.SSOCancellationException
 import com.clerk.api.user.User
 import com.clerk.api.user.update
+import com.clerk.api.user.updateMetadata
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -34,10 +35,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 
-private const val BIO_MAX = 240
-private const val DETAIL_MAX = 80
 private const val VERIFICATION_PATH = "/api/v1/verification/status"
 
 class ClerkSessionProvider(context: Context, baseUrl: String) : SessionProvider {
@@ -77,6 +78,21 @@ class ClerkSessionProvider(context: Context, baseUrl: String) : SessionProvider 
 
     override fun signOut() {
         scope.launch { Clerk.auth.signOut() }
+    }
+
+    override suspend fun saveProfile(edit: ProfileEdit) {
+        val current = Clerk.userFlow.value ?: throw AuthFailure(null)
+        val clean = edit.cleaned()
+        val renamed = current
+            .update(User.UpdateParams(firstName = clean.firstName, lastName = clean.lastName))
+            .orThrow()
+        val profile = buildJsonObject {
+            put("bio", clean.bio)
+            put("work", clean.work)
+            put("lives", clean.lives)
+        }
+        val metadata = JsonObject(renamed.unsafeMetadata.orEmpty() + ("profile" to profile))
+        renamed.updateMetadata(metadata).orThrow()
     }
 
     private suspend fun isVerified(): Boolean = try {
@@ -207,6 +223,8 @@ private fun User.toAccount(verified: Boolean): Account {
         bio = profile.text("bio", BIO_MAX),
         work = profile.text("work", DETAIL_MAX),
         lives = profile.text("lives", DETAIL_MAX),
+        firstName = firstName.orEmpty(),
+        lastName = lastName.orEmpty(),
     )
 }
 

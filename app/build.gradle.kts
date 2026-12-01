@@ -34,6 +34,8 @@ android {
 
     buildTypes {
         debug {
+            val localApi = providers.gradleProperty("bgApiBaseUrl").orNull ?: localProperties.getProperty("bgApiBaseUrl").orEmpty()
+            buildConfigField("String", "API_BASE_URL", "\"$localApi\"")
             buildConfigField("String", "CLERK_PUBLISHABLE_KEY", "\"${clerkKey("bgClerkTestKey", "pk_test_")}\"")
         }
         release {
@@ -55,6 +57,7 @@ android {
 
 dependencies {
     implementation(project(":betterguests-ui"))
+    implementation(project(":coetmap"))
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -67,5 +70,9 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(libs.clerk.api)
+    implementation(libs.haze)
+    implementation(libs.haze.glass)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }

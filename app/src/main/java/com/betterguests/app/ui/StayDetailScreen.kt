@@ -1,5 +1,6 @@
 package com.betterguests.app.ui
 
+import com.betterguests.app.R
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,7 +61,6 @@ import com.betterguests.app.data.humanize
 import com.betterguests.ui.BG
 import com.betterguests.ui.BGAvatar
 import com.betterguests.ui.BGAvatarSize
-import com.betterguests.ui.BGBrandLoader
 import com.betterguests.ui.BGButton
 import com.betterguests.ui.BGButtonSize
 import com.betterguests.ui.BGButtonVariant
@@ -89,17 +89,19 @@ fun StayDetailScreen(
 
     Box(Modifier.fillMaxSize().background(BG.colors.ground)) {
         when (val state = load) {
-            Load.Loading -> BGBrandLoader(Modifier.fillMaxSize())
-            Load.Failed -> StateScreen(
+            Load.Loading -> StayDetailSkeleton(galleryHeight, sheetOverlap)
+            Load.Failed -> EmptyState(
+                R.drawable.empty_lantern,
                 "Something went wrong",
                 "We could not load this stay.",
+                Modifier.fillMaxSize(),
                 actionLabel = "Try again",
                 onAction = model::refresh,
             )
             is Load.Ready -> {
                 val detail = state.value
                 if (detail == null) {
-                    StateScreen("We could not find that stay.", "It may have been removed.", actionLabel = "Go back", onAction = onBack)
+                    EmptyState(R.drawable.empty_compass, "We could not find that stay.", "It may have been removed.", Modifier.fillMaxSize(), actionLabel = "Go back", onAction = onBack)
                 } else {
                     StayContent(detail, onBack, onBook, onUnavailable)
                 }
@@ -285,7 +287,7 @@ private fun Highlights(stay: Stay) {
         stay.topPercent?.let {
             Highlight(BGGlyph.Trophy, "Top $it% of stays", "Ranked by guest ratings on Better Guests.")
         }
-        Highlight(BGGlyph.Verified, "Verified host", "Identity checked by Better Guests.", BG.colors.verifiedInk)
+        Highlight(BGGlyph.Verified, "Verified host", "Identity checked by Better Guests.", BG.colors.bubbleSent)
         listOf("Free parking", "Fast wifi", "Washer").filter { it in stay.amenities }.forEach {
             Highlight(BGGlyph.Check, it, "Listed by your host.")
         }

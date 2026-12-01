@@ -1,8 +1,10 @@
 package com.betterguests.app.data
 
+import java.io.IOException
 import java.net.HttpURLConnection
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONObject
 
 data class Account(
     val id: String,
@@ -13,7 +15,28 @@ data class Account(
     val bio: String,
     val work: String,
     val lives: String,
+    val firstName: String,
+    val lastName: String,
 )
+
+const val BIO_MAX = 240
+const val DETAIL_MAX = 80
+
+data class ProfileEdit(
+    val firstName: String,
+    val lastName: String,
+    val bio: String,
+    val work: String,
+    val lives: String,
+) {
+    fun cleaned(): ProfileEdit = ProfileEdit(
+        firstName.trim(),
+        lastName.trim(),
+        bio.trim().take(BIO_MAX),
+        work.trim().take(DETAIL_MAX),
+        lives.trim().take(DETAIL_MAX),
+    )
+}
 
 sealed interface Session {
     data object SignedOut : Session
@@ -29,6 +52,8 @@ interface SessionProvider {
     fun signIn(): String?
 
     fun signOut()
+
+    suspend fun saveProfile(edit: ProfileEdit): Unit = throw IOException("Profile changes aren't available.")
 }
 
 object SignedOutSessionProvider : SessionProvider {
@@ -52,11 +77,29 @@ interface MemberSource {
 
     suspend fun messages(conversationId: String): MessagePage
 
+    suspend fun deleteMessage(conversationId: String, messageId: String)
+
+    suspend fun deleteConversation(conversationId: String)
+
     suspend fun hostListings(): List<HostListing>
 
     suspend fun hostBookings(): List<Booking>
 
     suspend fun hostCashBack(bookingId: String): HostCashBack?
+
+    suspend fun hostRequests(): List<Booking>
+
+    suspend fun approveBooking(bookingId: String): Booking
+
+    suspend fun declineBooking(bookingId: String, reason: String): Booking
+
+    suspend fun guestReviews(bookingId: String): ReviewList
+
+    suspend fun guestReviewSummary(bookingId: String): ReviewSummary
+
+    suspend fun reviewPhoto(submissionId: String, decision: PhotoDecision, note: String)
+
+    suspend fun reviewsAboutMe(): ReviewList
 }
 
 class HttpMemberSource(private val api: ApiClient) : MemberSource {
@@ -76,6 +119,12 @@ class HttpMemberSource(private val api: ApiClient) : MemberSource {
     override suspend fun messages(conversationId: String): MessagePage =
         parseMessagePage(api.get("/api/v1/conversations/${encodeSegment(conversationId)}/messages"))
 
+    override suspend fun deleteMessage(conversationId: String, messageId: String) =
+        api.delete("/api/v1/conversations/${encodeSegment(conversationId)}/messages/${encodeSegment(messageId)}")
+
+    override suspend fun deleteConversation(conversationId: String) =
+        api.delete("/api/v1/conversations/${encodeSegment(conversationId)}")
+
     override suspend fun hostListings(): List<HostListing> =
         parseHostListings(api.get("/api/v1/hosting/listings"))
 
@@ -84,6 +133,32 @@ class HttpMemberSource(private val api: ApiClient) : MemberSource {
     override suspend fun hostCashBack(bookingId: String): HostCashBack? = orMissing {
         parseHostCashBack(api.get("/api/v1/hosting/bookings/${encodeSegment(bookingId)}/cashback"))
     }
+
+    override suspend fun reviewsAboutMe(): ReviewList = parseReviewList(api.get("/api/v1/reviews/about-me"))
+
+    override suspend fun hostRequests(): List<Booking> =
+        parseBookings(api.get("/api/v1/hosting/booking-requests"))
+
+    override suspend fun approveBooking(bookingId: String): Booking =
+        parseBooking(api.post("${hostBooking(bookingId)}/approve"))
+
+    override suspend fun declineBooking(bookingId: String, reason: String): Booking =
+        parseBooking(api.post("${hostBooking(bookingId)}/decline", JSONObject().put("reason", reason.trim())))
+
+    override suspend fun guestReviews(bookingId: String): ReviewList =
+        parseReviewList(api.get("${hostBooking(bookingId)}/guest-reviews"))
+
+    override suspend fun guestReviewSummary(bookingId: String): ReviewSummary =
+        parseReviewSummary(api.get("${hostBooking(bookingId)}/guest-reviews/summary"))
+
+    override suspend fun reviewPhoto(submissionId: String, decision: PhotoDecision, note: String) {
+        api.post(
+            "/api/v1/cashback/submissions/${encodeSegment(submissionId)}/review",
+            JSONObject().put("decision", decision.key).put("note", note.trim()),
+        )
+    }
+
+    private fun hostBooking(id: String): String = "/api/v1/hosting/bookings/${encodeSegment(id)}"
 
     private suspend fun <T> orMissing(request: suspend () -> T): T? = try {
         request()

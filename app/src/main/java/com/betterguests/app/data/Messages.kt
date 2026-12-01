@@ -26,13 +26,14 @@ data class Conversation(
     val pinned: Boolean,
     val stayEnded: Boolean,
     val stay: ConversationStay?,
+    val canDelete: Boolean,
 ) {
     val role: String = if (isHost) "host" else "guest"
 }
 
 data class Reaction(val emoji: String, val role: String)
 
-data class Reply(val senderRole: String, val body: String)
+data class Reply(val messageId: String, val senderRole: String, val body: String)
 
 data class ChatMessage(
     val id: String,
@@ -47,6 +48,13 @@ data class ChatMessage(
 )
 
 data class MessagePage(val messages: List<ChatMessage>, val hasMore: Boolean)
+
+fun MessagePage.without(messageId: String): MessagePage = copy(
+    messages = messages.filter { it.id != messageId }.map { message ->
+        val reply = message.replyTo
+        if (reply?.messageId == messageId) message.copy(replyTo = reply.copy(body = "")) else message
+    },
+)
 
 fun parseConversation(json: JSONObject): Conversation {
     val stay = json.optJSONObject("stay")
@@ -63,6 +71,7 @@ fun parseConversation(json: JSONObject): Conversation {
         replyMinutes = json.optInt("counterparty_reply_minutes"),
         pinned = json.optBoolean("pinned"),
         stayEnded = json.optBoolean("stay_ended"),
+        canDelete = json.optBoolean("can_delete"),
         stay = stay?.let {
             ConversationStay(
                 it.text("booking_id"),
@@ -83,7 +92,7 @@ private fun parseMessage(json: JSONObject) = ChatMessage(
     body = json.text("body"),
     createdAt = json.text("created_at"),
     bookingId = json.text("booking_id"),
-    replyTo = json.optJSONObject("reply_to")?.let { Reply(it.text("sender_role"), it.text("body")) },
+    replyTo = json.optJSONObject("reply_to")?.let { Reply(it.text("id"), it.text("sender_role"), it.text("body")) },
     reactions = json.optJSONArray("reactions").objects().map { Reaction(it.text("emoji"), it.text("role")) },
     automatic = json.optBoolean("automatic"),
     isPrivate = json.optBoolean("private"),

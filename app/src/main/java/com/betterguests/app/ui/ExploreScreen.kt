@@ -1,6 +1,13 @@
 package com.betterguests.app.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +56,7 @@ import com.betterguests.ui.BGButtonSize
 import com.betterguests.ui.BGButtonVariant
 import com.betterguests.ui.BGGlyph
 import com.betterguests.ui.BGIcon
+import com.betterguests.ui.bgNewsreader
 import com.betterguests.ui.BGListingCard
 import com.betterguests.ui.BGRowSkeleton
 import com.betterguests.ui.BGStayRow
@@ -66,7 +74,12 @@ fun ExploreScreen(
 ) {
     val load by model.stays.collectAsStateWithLifecycle()
     val criteria by model.criteria.collectAsStateWithLifecycle()
+    val filters by model.filters.collectAsStateWithLifecycle()
     val ready = (load as? Load.Ready)?.value
+    val found = ready.orEmpty().filter { criteria.matches(it) && filters.matches(it) }
+    val showsResults = !criteria.isEmpty || filters.activeCount > 0
+    var showsFilters by rememberSaveable { mutableStateOf(false) }
+    val openFilters = { showsFilters = true }.takeIf { showsResults }
 
     val list = rememberLazyListState()
     val scrolledPastTop by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
@@ -78,15 +91,15 @@ fun ExploreScreen(
         contentPadding = PaddingValues(bottom = barClearance + 16.dp),
     ) {
         if (criteria.isEmpty) {
-            item { Hero(onSearch) }
+            item { Hero { SearchBar("Start your search", onSearch, filters.activeCount, openFilters, Modifier.statusBarsPadding().padding(16.dp)) } }
         } else {
             item {
                 Column(
                     Modifier.statusBarsPadding().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    SearchPill(summaryOf(criteria), onSearch)
-                    BGButton("Clear search", { model.criteria.value = SearchCriteria() }, variant = BGButtonVariant.Ghost, size = BGButtonSize.Sm)
+                    SearchBar(summaryOf(criteria), onSearch, filters.activeCount, openFilters)
+                    BGButton("Clear search", model::clearSearch, variant = BGButtonVariant.Ghost, size = BGButtonSize.Sm)
                 }
             }
         }
@@ -95,24 +108,24 @@ fun ExploreScreen(
                 BGRowSkeleton()
             }
             load is Load.Failed -> item {
-                StateScreen(
+                EmptyState(
+                    R.drawable.empty_lantern,
                     "Something went wrong",
                     "We could not load stays. Check your connection and try again.",
-                    Modifier.height(280.dp),
-                    "Try again",
-                    model::refresh,
+                    actionLabel = "Try again",
+                    onAction = model::refresh,
                 )
             }
             ready.isNullOrEmpty() -> item {
-                StateScreen(
+                EmptyState(
+                    R.drawable.empty_house,
                     "No stays yet",
                     "There are no listings to show right now. Check back soon.",
-                    Modifier.height(280.dp),
-                    "Check again",
-                    model::refresh,
+                    actionLabel = "Check again",
+                    onAction = model::refresh,
                 )
             }
-            criteria.isEmpty -> items(groupByRegion(ready), key = { it.title }) { group ->
+            !showsResults -> items(groupByRegion(ready), key = { it.title }) { group ->
                 BGStayRow(
                     title = group.title,
                     onSeeAll = { model.criteria.value = SearchCriteria(region = group.title) },
@@ -123,15 +136,14 @@ fun ExploreScreen(
                 }
             }
             else -> {
-                val found = ready.filter(criteria::matches)
                 if (found.isEmpty()) {
                     item {
-                        StateScreen(
+                        EmptyState(
+                            R.drawable.empty_house,
                             "No stays match",
-                            "Try another place or fewer guests.",
-                            Modifier.height(280.dp),
-                            "Change search",
-                            onSearch,
+                            "Try another place or loosen your filters.",
+                            actionLabel = "Clear search",
+                            onAction = model::clearSearch,
                         )
                     }
                 } else {
@@ -141,6 +153,15 @@ fun ExploreScreen(
         }
     }
     StatusBarScrim(scrolledPastTop)
+    if (showsFilters) {
+        FiltersSheet(
+            filters = filters,
+            onChange = { model.filters.value = it },
+            stays = ready.orEmpty(),
+            count = found.size,
+            onClose = { showsFilters = false },
+        )
+    }
 }
 
 private fun summaryOf(criteria: SearchCriteria): String {
@@ -154,7 +175,7 @@ private fun summaryOf(criteria: SearchCriteria): String {
 }
 
 @Composable
-private fun Hero(onSearch: () -> Unit) {
+private fun Hero(searchBar: @Composable () -> Unit) {
     Box(Modifier.fillMaxWidth().height(520.dp)) {
         Image(
             painterResource(R.drawable.home_hero),
@@ -171,17 +192,58 @@ private fun Hero(onSearch: () -> Unit) {
                 ),
             ),
         )
-        SearchPill("Start your search", onSearch, Modifier.statusBarsPadding().padding(16.dp))
+        searchBar()
         Text(
             "Better guests\nGet rewarded here",
             style = type(38.sp, Color.White).copy(
-                fontFamily = BG.fonts.serif,
+                fontFamily = bgNewsreader(38f),
                 letterSpacing = (-0.03).em,
                 lineHeight = 40.sp,
                 textAlign = TextAlign.Center,
             ),
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
         )
+    }
+}
+
+@Composable
+private fun SearchBar(
+    label: String,
+    onSearch: () -> Unit,
+    activeFilters: Int,
+    onFilters: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        SearchPill(label, onSearch, Modifier.weight(1f))
+        if (onFilters != null) FilterButton(activeFilters, onFilters)
+    }
+}
+
+@Composable
+private fun FilterButton(activeFilters: Int, onClick: () -> Unit) {
+    val description = if (activeFilters > 0) "Filters, $activeFilters active" else "Filters"
+    Box {
+        Box(
+            Modifier
+                .size(56.dp)
+                .shadow(6.dp, CircleShape)
+                .clip(CircleShape)
+                .background(BG.colors.card)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = description },
+            contentAlignment = Alignment.Center,
+        ) {
+            BGIcon(BGGlyph.Sliders)
+        }
+        if (activeFilters > 0) {
+            Box(
+                Modifier.align(Alignment.TopEnd).size(18.dp).background(BG.colors.bubbleSent, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("$activeFilters", style = type(11.sp, BG.colors.bubbleSentInk, FontWeight.SemiBold))
+            }
+        }
     }
 }
 

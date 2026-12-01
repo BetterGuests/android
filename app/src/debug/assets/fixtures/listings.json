@@ -101,8 +101,8 @@
    "location": {
     "city": "Flagstaff",
     "region": "Arizona",
-    "latitude": 34.86,
-    "longitude": -111.76
+    "latitude": 35.2,
+    "longitude": -111.65
    },
    "price": {
     "nightly_cents": 14200,
@@ -190,8 +190,8 @@
    "location": {
     "city": "Scottsdale",
     "region": "Arizona",
-    "latitude": 34.86,
-    "longitude": -111.76
+    "latitude": 33.49,
+    "longitude": -111.92
    },
    "price": {
     "nightly_cents": 25400,
@@ -358,8 +358,8 @@
    "location": {
     "city": "Gatlinburg",
     "region": "Tennessee",
-    "latitude": 34.86,
-    "longitude": -111.76
+    "latitude": 35.71,
+    "longitude": -83.51
    },
    "price": {
     "nightly_cents": 18900,
@@ -447,8 +447,8 @@
    "location": {
     "city": "Knoxville",
     "region": "Tennessee",
-    "latitude": 34.86,
-    "longitude": -111.76
+    "latitude": 35.96,
+    "longitude": -83.92
    },
    "price": {
     "nightly_cents": 12100,
@@ -526,8 +526,8 @@
    "location": {
     "city": "Traverse City",
     "region": "Michigan",
-    "latitude": 34.86,
-    "longitude": -111.76
+    "latitude": 44.76,
+    "longitude": -85.62
    },
    "price": {
     "nightly_cents": 23300,

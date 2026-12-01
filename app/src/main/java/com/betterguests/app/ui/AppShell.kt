@@ -40,6 +40,8 @@ import androidx.navigation.compose.rememberNavController
 import com.betterguests.app.DebugTools
 import com.betterguests.app.data.StaysSource
 import com.betterguests.ui.BG
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import com.betterguests.ui.BGRow
 
 private const val STAY_ROUTE = "stay/{id}"
@@ -49,8 +51,10 @@ private const val SEARCH_ROUTE = "search"
 private const val BOOK_ROUTE = "book/{id}"
 private const val LISTINGS_ROUTE = "hosting/listings"
 private const val RESERVATION_ROUTE = "reservation/{id}"
+private const val REQUESTS_ROUTE = "hosting/requests"
 private const val GALLERY_ROUTE = "gallery"
 private const val AUTH_ROUTE = "auth"
+private const val NO_CONVERSATION = "Starting a conversation isn't in the app yet."
 
 @Composable
 fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Boolean = false) {
@@ -71,7 +75,7 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
     val tabs = Tab.barFor(hasListings)
     val selected = when (route) {
         TRIP_ROUTE -> Tab.Trips
-        LISTINGS_ROUTE, RESERVATION_ROUTE -> Tab.Hosting.takeIf { it in tabs }
+        LISTINGS_ROUTE, REQUESTS_ROUTE, RESERVATION_ROUTE -> Tab.Hosting.takeIf { it in tabs }
         else -> tabs.firstOrNull { it.route == route }
     }
     val signIn = {
@@ -86,10 +90,12 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
     }
     val findStay = { navigation.openTab(Tab.Explore) }
 
-    Box(Modifier.fillMaxSize().background(BG.colors.ground)) {
+    val backdrop = rememberHazeState()
+    Box(Modifier.fillMaxSize()) {
         NavHost(
             navigation,
             startDestination = Tab.Explore.route,
+            modifier = Modifier.fillMaxSize().hazeSource(backdrop).background(BG.colors.ground),
             enterTransition = { EnterTransition.None },
             exitTransition = { ExitTransition.None },
         ) {
@@ -125,6 +131,7 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                 val criteria = explore.criteria.value
                 BookingScreen(
                     viewModel { LoadViewModel { loadBooking(source, id) } },
+                    quotes = viewModel { QuoteViewModel(source, id) },
                     initialDates = criteria.dates,
                     initialParty = criteria.party,
                     signedIn = session is Session.SignedIn,
@@ -168,6 +175,8 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                         },
                         onOpen = { navigation.navigate("thread/$it") },
                         onFindStay = findStay,
+                        onDelete = member.member::deleteConversation,
+                        onUnavailable = notify,
                     )
                 }
             }
@@ -176,10 +185,13 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                 MembersOnly(session, SignInPrompt.Messages, signIn) { member ->
                     ThreadScreen(
                         viewModel(key = "thread-${member.account.id}-$id") {
-                            LoadViewModel { loadThread(member.member, id) }
+                            LoadViewModel { loadThread(member.member, source, id) }
                         },
+                        onDelete = { messageId -> member.member.deleteMessage(id, messageId) },
                         onBack = { navigation.popBackStack() },
                         onViewStay = { navigation.navigate("trip/$it") },
+                        onOpenListing = { navigation.navigate("stay/$it") },
+                        onOpenReservation = { navigation.navigate("reservation/$it") },
                         onUnavailable = notify,
                     )
                 }
@@ -193,8 +205,38 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                             onOpenListings = { navigation.navigate(LISTINGS_ROUTE) },
                             onOpenStay = { navigation.navigate("stay/$it") },
                             onUnavailable = notify,
+                            onOpenRequests = { navigation.navigate(REQUESTS_ROUTE) },
                         )
                     }
+                }
+            }
+            composable(REQUESTS_ROUTE) {
+                MembersOnly(session, SignInPrompt.Hosting, signIn) { member ->
+                    val messages = rememberHostThreadOpener(
+                        member.member,
+                        onFound = { navigation.navigate("thread/$it") },
+                        onMissing = { notify(NO_CONVERSATION) },
+                    )
+                    val requests = viewModel(key = "requests-${member.account.id}") {
+                        LoadViewModel { member.member.hostRequests() }
+                    }
+                    HostRequestsScreen(
+                        requests,
+                        viewModel(key = "decisions-${member.account.id}") { DecisionViewModel(member.member) },
+                        member.member,
+                        onBack = { navigation.popBackStack() },
+                        onSettled = { decided ->
+                            if (decided != null) {
+                                requests.update { waiting -> waiting.filter { it.id != decided.id } }
+                            }
+                            requests.reload()
+                            hosting?.reload()
+                        },
+                        onOpenReservation = { navigation.navigate("reservation/$it") },
+                        messaging = messages.opening,
+                        onMessage = messages.open,
+                        onUnavailable = notify,
+                    )
                 }
             }
             composable(LISTINGS_ROUTE) {
@@ -212,15 +254,29 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
             composable(RESERVATION_ROUTE) { destination ->
                 val id = destination.arguments?.getString("id").orEmpty()
                 MembersOnly(session, SignInPrompt.Hosting, signIn) { member ->
-                    val scope = rememberCoroutineScope()
+                    val messages = rememberHostThreadOpener(
+                        member.member,
+                        onFound = { navigation.navigate("thread/$it") },
+                        onMissing = { notify(NO_CONVERSATION) },
+                    )
+                    val reservation = viewModel(key = "reservation-${member.account.id}-$id") {
+                        LoadViewModel { loadReservation(member.member, id) }
+                    }
                     ReservationScreen(
-                        viewModel(key = "reservation-${member.account.id}-$id") {
-                            LoadViewModel { loadReservation(member.member, id) }
-                        },
+                        reservation,
+                        viewModel(key = "decision-${member.account.id}-$id") { DecisionViewModel(member.member) },
+                        viewModel(key = "photos-${member.account.id}-$id") { PhotoReviewViewModel(member.member) },
+                        member.member,
                         onBack = { navigation.popBackStack() },
-                        onMessage = { bookingId ->
-                            scope.launch { openThread(member.member, bookingId, navigation, notify) }
+                        onSettled = { decided ->
+                            if (decided != null) {
+                                reservation.update { it?.copy(booking = decided) }
+                            }
+                            reservation.reload { current, fresh -> current?.refreshedBy(fresh) ?: fresh }
+                            hosting?.reload()
                         },
+                        messaging = messages.opening,
+                        onMessage = messages.open,
                         onUnavailable = notify,
                     )
                 }
@@ -240,12 +296,24 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                         Box(Modifier.padding(horizontal = 16.dp)) { controls() }
                     }
                 } else {
-                    ProfileScreen(member.account, sessions::signOut, notify, findStay, controls)
+                    val profile = viewModel(key = "profile-${member.account.id}") {
+                        LoadViewModel { loadProfile(member.member, source) }
+                    }
+                    ProfileScreen(
+                        member.account,
+                        profile,
+                        onSave = sessions::saveProfile,
+                        onSignOut = sessions::signOut,
+                        onUnavailable = notify,
+                        onFindStay = findStay,
+                        onOpenStay = { navigation.navigate("stay/$it") },
+                        debugControls = controls,
+                    )
                 }
             }
             sessions.auth?.let { auth ->
                 composable(AUTH_ROUTE) {
-                    AuthScreen(auth, onClose = { navigation.popBackStack(AUTH_ROUTE, inclusive = true) }, onNotice = notify)
+                    AuthScreen(auth, onClose = { navigation.popBackStack(AUTH_ROUTE, inclusive = true) })
                 }
             }
             DebugTools.gallery?.let { gallery -> composable(GALLERY_ROUTE) { gallery() } }
@@ -255,7 +323,9 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                 tabs,
                 selected,
                 onSelect = { navigation.openTab(it) },
+                backdrop = backdrop,
                 modifier = Modifier.align(Alignment.BottomCenter),
+                photoUrl = (session as? Session.SignedIn)?.account?.photoUrl,
             )
         }
     }
@@ -275,7 +345,7 @@ private suspend fun openThread(
     if (thread != null) {
         navigation.navigate("thread/${thread.id}")
     } else {
-        notify("Starting a conversation isn't in the app yet.")
+        notify(NO_CONVERSATION)
     }
 }
 
