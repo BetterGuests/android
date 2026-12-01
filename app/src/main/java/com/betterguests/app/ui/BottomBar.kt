@@ -51,7 +51,7 @@ import dev.chrisbanes.haze.glass.hazeGlass
 
 enum class Tab(val route: String, val label: String, val glyph: BGGlyph) {
     Explore("explore", "Explore", BGGlyph.Search),
-    Hosting("hosting", "Hosting", BGGlyph.House),
+    Hosting("hosting", "Hosting", BGGlyph.Key),
     Trips("trips", "Trips", BGGlyph.Calendar),
     Messages("messages", "Messages", BGGlyph.Chat),
     Profile("profile", "Profile", BGGlyph.Profile),
