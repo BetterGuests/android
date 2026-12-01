@@ -1,0 +1,15 @@
+{
+ "sample-chat-3": {
+  "has_more": false,
+  "messages": [
+   {
+    "id": "s0",
+    "conversation_id": "sample-chat-3",
+    "sender_role": "guest",
+    "body": "We had a great weekend. Thank you for the tips.",
+    "created_at": "2026-10-04T18:00:00Z",
+    "reactions": []
+   }
+  ]
+ }
+}

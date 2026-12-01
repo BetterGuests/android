@@ -1,6 +1,5 @@
 package com.betterguests.app.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.setValue
@@ -14,6 +13,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,8 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -71,6 +71,7 @@ fun ExploreScreen(
     onOpenStay: (String) -> Unit,
     onSearch: () -> Unit,
     onSave: () -> Unit,
+    onMap: () -> Unit,
 ) {
     val load by model.stays.collectAsStateWithLifecycle()
     val criteria by model.criteria.collectAsStateWithLifecycle()
@@ -80,9 +81,21 @@ fun ExploreScreen(
     val showsResults = !criteria.isEmpty || filters.activeCount > 0
     var showsFilters by rememberSaveable { mutableStateOf(false) }
     val openFilters = { showsFilters = true }.takeIf { showsResults }
+    var guide by rememberSaveable { mutableStateOf<Guide?>(null) }
 
     val list = rememberLazyListState()
-    val scrolledPastTop by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+    val showsHero = criteria.isEmpty
+    val statusBarHeight = WindowInsets.statusBars.getTop(LocalDensity.current)
+    val heroUnderStatusBar by remember(showsHero, statusBarHeight) {
+        derivedStateOf {
+            showsHero && list.layoutInfo.visibleItemsInfo.firstOrNull().let { first ->
+                first == null || (first.index == 0 && first.offset + first.size > statusBarHeight)
+            }
+        }
+    }
+    val scrolledPastTop by remember {
+        derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 }
+    }
 
     LazyColumn(
         Modifier.fillMaxSize().background(BG.colors.ground),
@@ -110,8 +123,8 @@ fun ExploreScreen(
             load is Load.Failed -> item {
                 EmptyState(
                     R.drawable.empty_lantern,
-                    "Something went wrong",
-                    "We could not load stays. Check your connection and try again.",
+                    "Stays didn’t load",
+                    "Check your connection.",
                     actionLabel = "Try again",
                     onAction = model::refresh,
                 )
@@ -120,7 +133,6 @@ fun ExploreScreen(
                 EmptyState(
                     R.drawable.empty_house,
                     "No stays yet",
-                    "There are no listings to show right now. Check back soon.",
                     actionLabel = "Check again",
                     onAction = model::refresh,
                 )
@@ -141,7 +153,6 @@ fun ExploreScreen(
                         EmptyState(
                             R.drawable.empty_house,
                             "No stays match",
-                            "Try another place or loosen your filters.",
                             actionLabel = "Clear search",
                             onAction = model::clearSearch,
                         )
@@ -151,8 +162,18 @@ fun ExploreScreen(
                 }
             }
         }
+        if (!showsResults) {
+            item { TrustRow { guide = it } }
+        }
     }
-    StatusBarScrim(scrolledPastTop)
+    StatusBarScrim(scrolledPastTop && !heroUnderStatusBar)
+    if (heroUnderStatusBar) LightStatusBarIcons()
+    if (showsResults && found.isNotEmpty()) {
+        Box(Modifier.fillMaxSize().padding(bottom = barClearance), contentAlignment = Alignment.BottomCenter) {
+            MapPill("Map", onMap, glyph = BGGlyph.Pin)
+        }
+    }
+    guide?.let { GuideSheet(it) { guide = null } }
     if (showsFilters) {
         FiltersSheet(
             filters = filters,
@@ -171,18 +192,13 @@ private fun summaryOf(criteria: SearchCriteria): String {
         1 -> "1 guest"
         else -> "${criteria.guests} guests"
     }
-    return listOf(place, criteria.dates.summary, guests).filter(String::isNotEmpty).joinToString(" · ")
+    return listOf(place, criteria.time.text, guests).filter(String::isNotEmpty).joinToString(" · ")
 }
 
 @Composable
 private fun Hero(searchBar: @Composable () -> Unit) {
     Box(Modifier.fillMaxWidth().height(520.dp)) {
-        Image(
-            painterResource(R.drawable.home_hero),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-        )
+        HeroMedia(Modifier.fillMaxSize())
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(

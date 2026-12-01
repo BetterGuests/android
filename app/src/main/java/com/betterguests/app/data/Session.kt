@@ -65,17 +65,51 @@ object SignedOutSessionProvider : SessionProvider {
 }
 
 interface MemberSource {
+    val realtime: Realtime get() = SilentRealtime
+
     suspend fun bookings(): List<Booking>
 
     suspend fun booking(id: String): Booking?
 
     suspend fun tripStay(bookingId: String): TripStay?
 
+    suspend fun checkIn(bookingId: String): TripStay
+
+    suspend fun checkOut(bookingId: String): TripStay
+
+    suspend fun cancelRequest(bookingId: String): Booking
+
+    suspend fun cancellationOptions(bookingId: String): CancellationOptions
+
+    suspend fun cancelStay(bookingId: String, refundCents: Long): CancellationOptions
+
+    suspend fun guestCashBack(bookingId: String): GuestCashBack?
+
+    suspend fun submitTaskPhoto(bookingId: String, taskKey: String, photo: ByteArray)
+
+    suspend fun pendingReviews(): List<PendingReview>
+
+    suspend fun bookingReviews(bookingId: String): BookingReviews
+
+    suspend fun notifications(): List<TripNotification>
+
+    suspend fun markNotificationRead(notificationId: String)
+
     suspend fun conversations(): List<Conversation>
 
     suspend fun conversation(id: String): Conversation?
 
-    suspend fun messages(conversationId: String): MessagePage
+    suspend fun messages(conversationId: String, before: String? = null): MessagePage
+
+    suspend fun sendMessage(conversationId: String, outgoing: OutgoingMessage): ChatMessage
+
+    suspend fun toggleReaction(conversationId: String, messageId: String, emoji: String): List<Reaction>
+
+    suspend fun pinConversation(conversationId: String, pinned: Boolean)
+
+    suspend fun markRead(conversationId: String)
+
+    suspend fun openConversation(bookingId: String? = null, listingId: String? = null): Conversation
 
     suspend fun deleteMessage(conversationId: String, messageId: String)
 
@@ -102,7 +136,10 @@ interface MemberSource {
     suspend fun reviewsAboutMe(): ReviewList
 }
 
-class HttpMemberSource(private val api: ApiClient) : MemberSource {
+class HttpMemberSource(
+    private val api: ApiClient,
+    override val realtime: Realtime = SilentRealtime,
+) : MemberSource {
     override suspend fun bookings(): List<Booking> = parseBookings(api.get("/api/v1/bookings"))
 
     override suspend fun booking(id: String): Booking? =
@@ -111,19 +148,93 @@ class HttpMemberSource(private val api: ApiClient) : MemberSource {
     override suspend fun tripStay(bookingId: String): TripStay? =
         orMissing { parseTripStay(api.get("/api/v1/bookings/${encodeSegment(bookingId)}/stay")) }
 
+    override suspend fun checkIn(bookingId: String): TripStay =
+        parseTripStay(api.post("${guestBooking(bookingId)}/check-in"))
+
+    override suspend fun checkOut(bookingId: String): TripStay =
+        parseTripStay(api.post("${guestBooking(bookingId)}/check-out"))
+
+    override suspend fun cancelRequest(bookingId: String): Booking =
+        parseBooking(api.post("${guestBooking(bookingId)}/cancel"))
+
+    override suspend fun cancellationOptions(bookingId: String): CancellationOptions =
+        parseCancellationOptions(api.get("${guestBooking(bookingId)}/cancellation"))
+
+    override suspend fun cancelStay(bookingId: String, refundCents: Long): CancellationOptions {
+        val body = JSONObject().put("refund_cents", refundCents)
+        return parseCancellationOptions(api.post("${guestBooking(bookingId)}/cancellation", body))
+    }
+
+    override suspend fun guestCashBack(bookingId: String): GuestCashBack? =
+        orMissing { parseGuestCashBack(api.get("${guestBooking(bookingId)}/cashback")) }
+
+    override suspend fun submitTaskPhoto(bookingId: String, taskKey: String, photo: ByteArray) {
+        val task = "${guestBooking(bookingId)}/cashback/tasks/${encodeSegment(taskKey)}"
+        val request = JSONObject().put("content_type", PHOTO_CONTENT_TYPE).put("size_bytes", photo.size)
+        val ticket = api.post("$task/photo-upload", request)
+        api.putFile(ticket.text("upload_url"), PHOTO_CONTENT_TYPE, photo)
+        api.post("$task/photo", JSONObject().put("photo_key", ticket.text("photo_key")))
+    }
+
+    override suspend fun pendingReviews(): List<PendingReview> =
+        parsePendingReviews(api.get("/api/v1/reviews/pending"))
+
+    override suspend fun bookingReviews(bookingId: String): BookingReviews =
+        parseBookingReviews(api.get("${guestBooking(bookingId)}/reviews"))
+
+    override suspend fun notifications(): List<TripNotification> =
+        parseNotifications(api.get("/api/v1/notifications"))
+
+    override suspend fun markNotificationRead(notificationId: String) {
+        api.post("/api/v1/notifications/${encodeSegment(notificationId)}/read")
+    }
+
+    private fun guestBooking(id: String): String = "/api/v1/bookings/${encodeSegment(id)}"
+
     override suspend fun conversations(): List<Conversation> = parseConversations(api.get("/api/v1/conversations"))
 
     override suspend fun conversation(id: String): Conversation? =
-        orMissing { parseConversation(api.get("/api/v1/conversations/${encodeSegment(id)}")) }
+        orMissing { parseConversation(api.get(conversationPath(id))) }
 
-    override suspend fun messages(conversationId: String): MessagePage =
-        parseMessagePage(api.get("/api/v1/conversations/${encodeSegment(conversationId)}/messages"))
+    override suspend fun messages(conversationId: String, before: String?): MessagePage {
+        val query = before?.let { "?before=${encodeSegment(it)}" }.orEmpty()
+        return parseMessagePage(api.get("${conversationPath(conversationId)}/messages$query"))
+    }
+
+    override suspend fun sendMessage(conversationId: String, outgoing: OutgoingMessage): ChatMessage {
+        val body = JSONObject().put("id", outgoing.id).put("body", outgoing.body)
+            .putOpt("reply_to_id", outgoing.replyToId)
+        return parseMessage(api.post("${conversationPath(conversationId)}/messages", body))
+    }
+
+    override suspend fun toggleReaction(conversationId: String, messageId: String, emoji: String): List<Reaction> {
+        val path = "${messagePath(conversationId, messageId)}/reactions"
+        return parseReactions(api.post(path, JSONObject().put("emoji", emoji)).optJSONArray("reactions"))
+    }
+
+    override suspend fun pinConversation(conversationId: String, pinned: Boolean) {
+        api.put("${conversationPath(conversationId)}/pin", JSONObject().put("pinned", pinned))
+    }
+
+    override suspend fun markRead(conversationId: String) {
+        api.post("${conversationPath(conversationId)}/read")
+    }
+
+    override suspend fun openConversation(bookingId: String?, listingId: String?): Conversation {
+        val target = JSONObject().putOpt("booking_id", bookingId).putOpt("listing_id", listingId)
+        return parseConversation(api.post("/api/v1/conversations", target))
+    }
 
     override suspend fun deleteMessage(conversationId: String, messageId: String) =
-        api.delete("/api/v1/conversations/${encodeSegment(conversationId)}/messages/${encodeSegment(messageId)}")
+        api.delete(messagePath(conversationId, messageId))
 
     override suspend fun deleteConversation(conversationId: String) =
-        api.delete("/api/v1/conversations/${encodeSegment(conversationId)}")
+        api.delete(conversationPath(conversationId))
+
+    private fun conversationPath(id: String): String = "/api/v1/conversations/${encodeSegment(id)}"
+
+    private fun messagePath(conversationId: String, messageId: String): String =
+        "${conversationPath(conversationId)}/messages/${encodeSegment(messageId)}"
 
     override suspend fun hostListings(): List<HostListing> =
         parseHostListings(api.get("/api/v1/hosting/listings"))

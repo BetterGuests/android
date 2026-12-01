@@ -43,7 +43,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.toSize
 import com.betterguests.app.data.ChatMessage
-import com.betterguests.app.data.without
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -53,6 +52,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -264,6 +264,7 @@ class MessageRemoval {
     var collapse by mutableStateOf<Collapse?>(null)
         private set
     var viewport = Rect.Zero
+    val targets = mutableMapOf<String, () -> MenuTarget?>()
     var controller: MessageRemovalController? = null
     var restored by mutableStateOf<String?>(null)
     internal var scale by mutableFloatStateOf(1f)
@@ -312,7 +313,7 @@ class MessageRemoval {
         rowHeight: Float,
         density: Float,
         still: Boolean,
-        sound: SandSound,
+        sound: SandSound?,
     ) = coroutineScope {
         extrasGone = 0f
         sweeping = false
@@ -335,7 +336,7 @@ class MessageRemoval {
         }
         val grains = makeGrains(snapshot!!, density)
         val end = max(grains.maxOfOrNull { it.releaseAt + it.life } ?: SWEEP_MS, SWEEP_MS)
-        val prepared = async(Dispatchers.Default) { sound.prepare(end / 1000) }
+        val prepared = sound?.let { async(Dispatchers.Default) { it.prepare(end / 1000) } }
         val dust = SandCloud(snapshot, grains)
         cloud = dust
         frames(POP_MS) {
@@ -346,7 +347,7 @@ class MessageRemoval {
                 POP_SCALE + (1 - POP_SCALE) * (eased - POP_PEAK) / (1 - POP_PEAK)
             }
         }
-        launch { sound.play(prepared.await()) }
+        if (sound != null && prepared != null) launch { sound.play(prepared.await()) }
         val closing = max(SWEEP_TOTAL_MS.toFloat(), forHeight)
         val sweep = launch {
             frames(SWEEP_TOTAL_MS.toFloat()) {
@@ -454,13 +455,28 @@ fun Modifier.poppingIn(removal: MessageRemoval, id: String, mine: Boolean): Modi
 class MessageRemovalController(
     val state: MessageRemoval,
     private val scope: CoroutineScope,
-    private val run: suspend (MenuTarget) -> Unit,
+    private val store: MessageStore,
+    private val run: suspend (MenuTarget, LeavingWay) -> Unit,
 ) {
     fun delete(target: MenuTarget) {
         if (state.vanishing.isNotEmpty()) return
-        scope.launch { run(target) }
+        scope.launch { run(target, LeavingWay.DeletedHere) }
+    }
+
+    fun leave(messageId: String, leavesNote: Boolean) {
+        if (messageId in state.vanishing) return
+        if (state.menu?.message?.id == messageId) state.menu = null
+        val target = state.targets[messageId]?.invoke()
+        if (target == null || state.vanishing.isNotEmpty()) {
+            store.removeDeleted(messageId, leavesNote)
+            return
+        }
+        val way = if (leavesNote) LeavingWay.LeavesNote else LeavingWay.DeletedElsewhere
+        scope.launch { run(target, way) }
     }
 }
+
+enum class LeavingWay { DeletedHere, DeletedElsewhere, LeavesNote }
 
 @Composable
 fun rememberStillMotion(): Boolean {
@@ -471,35 +487,37 @@ fun rememberStillMotion(): Boolean {
 }
 
 @Composable
-fun rememberMessageRemoval(
-    model: LoadViewModel<Thread?>,
-    onDelete: suspend (String) -> Unit,
-    onError: (String) -> Unit,
-): MessageRemoval {
-    val state = remember(model) { MessageRemoval() }
+fun rememberMessageRemoval(store: MessageStore, onError: (String) -> Unit): MessageRemoval {
+    val state = remember(store) { MessageRemoval() }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
     val still = rememberStillMotion()
     val sound = remember { SandSound() }
-    val delete by rememberUpdatedState(onDelete)
     val report by rememberUpdatedState(onError)
-    state.controller = remember(model, scope, still, density) {
-        MessageRemovalController(state, scope) { target ->
+    state.controller = remember(store, scope, still, density) {
+        MessageRemovalController(state, scope, store) { target, way ->
             val id = target.message.id
-            val request = model.request { delete(id) }
+            val request = if (way == LeavingWay.DeletedHere) {
+                store.requestDelete(id)
+            } else {
+                CompletableDeferred(true)
+            }
             val snapshot = target.snapshot()
             val rowHeight = (snapshot?.bounds?.height ?: 0f) + 3 * density
-            val remove: (Thread?) -> Thread? = { it?.copy(page = it.page.without(id)) }
+            val leavesNote = way == LeavingWay.LeavesNote
             var settled = false
             try {
-                state.vanish(id, snapshot, rowHeight, density, still, sound)
+                val audible = sound.takeIf { way == LeavingWay.DeletedHere }
+                state.vanish(id, snapshot, rowHeight, density, still, audible)
                 val deleted = request.await()
                 settled = true
-                if (deleted) model.update(remove) else state.restored = id
+                if (deleted) store.removeDeleted(id, leavesNote) else state.restored = id
                 state.finish()
                 if (!deleted) report(NOT_DELETED)
             } finally {
-                if (!settled) model.updateAfter(request, remove)
+                if (!settled) {
+                    if (leavesNote) store.removeDeleted(id, true) else store.removeAfter(request, id)
+                }
             }
         }
     }

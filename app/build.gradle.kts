@@ -30,12 +30,15 @@ android {
         versionName = "0.1.0"
         val apiBaseUrl = providers.gradleProperty("bgApiBaseUrl").getOrElse("")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        val webBaseUrl = providers.gradleProperty("bgWebBaseUrl").getOrElse("https://better-guests.com")
+        buildConfigField("String", "WEB_BASE_URL", "\"$webBaseUrl\"")
     }
 
     buildTypes {
         debug {
             val localApi = providers.gradleProperty("bgApiBaseUrl").orNull ?: localProperties.getProperty("bgApiBaseUrl").orEmpty()
             buildConfigField("String", "API_BASE_URL", "\"$localApi\"")
+            localProperties.getProperty("bgWebBaseUrl")?.let { buildConfigField("String", "WEB_BASE_URL", "\"$it\"") }
             buildConfigField("String", "CLERK_PUBLISHABLE_KEY", "\"${clerkKey("bgClerkTestKey", "pk_test_")}\"")
         }
         release {

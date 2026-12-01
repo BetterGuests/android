@@ -1,0 +1,11 @@
+{
+ "pending": [
+  {
+   "booking_id": "sample-booking-3",
+   "listing_title": "Saguaro House",
+   "role": "guest",
+   "subject_name": "Sam",
+   "window_closes_at": "2026-12-12T00:00:00Z"
+  }
+ ]
+}

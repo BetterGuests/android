@@ -1,0 +1,6 @@
+{
+ "places": [
+  {"id": "n1", "name": "Red Rock Coffee", "detail": "Cafe · Jordan Rd · Sedona", "lat": 34.8691, "lon": -111.7612, "distance_km": 1.0},
+  {"id": "n2", "name": "Creekside Market", "detail": "Supermarket · Sedona", "lat": 34.8546, "lon": -111.7698, "distance_km": 1.1}
+ ]
+}

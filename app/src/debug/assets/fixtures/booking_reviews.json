@@ -1,0 +1,16 @@
+{
+ "sample-booking-3": {
+  "listing_title": "Saguaro House",
+  "role": "guest",
+  "subject_name": "Sam",
+  "can_review": true,
+  "window_closes_at": "2026-12-12T00:00:00Z"
+ },
+ "sample-booking-checkout": {
+  "listing_title": "Canyon casita",
+  "role": "guest",
+  "subject_name": "Priya",
+  "can_review": true,
+  "window_closes_at": "2026-12-16T00:00:00Z"
+ }
+}

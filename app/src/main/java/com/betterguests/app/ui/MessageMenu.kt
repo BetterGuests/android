@@ -14,6 +14,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +39,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -48,6 +50,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -56,6 +59,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.betterguests.app.data.ChatMessage
+import com.betterguests.app.data.Delivery
+import com.betterguests.app.data.REACTION_EMOJI
+import com.betterguests.app.data.Reaction
 import com.betterguests.ui.BG
 import com.betterguests.ui.BGButton
 import com.betterguests.ui.BGButtonSize
@@ -63,26 +70,34 @@ import com.betterguests.ui.BGButtonVariant
 import com.betterguests.ui.BGErrorToast
 import com.betterguests.ui.BGGlyph
 import com.betterguests.ui.BGIcon
+import com.betterguests.ui.BGRadius
 import kotlin.math.roundToInt
 
 private const val MENU_MS = 180
 private const val REACTIONS_MS = 200
 private val menuEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
-private val reactions = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
 private val menuShape = RoundedCornerShape(16.dp)
 
 @Composable
-fun MessageRemovalLayer(removal: MessageRemoval, origin: Offset, onNotice: (String) -> Unit) {
+fun MessageRemovalLayer(removal: MessageRemoval, origin: Offset, actions: MessageMenuActions) {
     removal.Sand(origin)
-    removal.menu?.let { target -> MessageActions(removal, target, origin, onNotice) }
+    removal.menu?.let { target -> MessageActions(removal, target, origin, actions) }
 }
+
+class MessageMenuActions(
+    val role: String,
+    val onReact: (ChatMessage, String) -> Unit,
+    val onReply: (ChatMessage) -> Unit,
+    val onRetry: (ChatMessage) -> Unit,
+    val onNotice: (String) -> Unit,
+)
 
 @Composable
 private fun MessageActions(
     removal: MessageRemoval,
     target: MenuTarget,
     origin: Offset,
-    onNotice: (String) -> Unit,
+    actions: MessageMenuActions,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -100,7 +115,8 @@ private fun MessageActions(
     val edge = with(density) { 12.dp.toPx() }
     val gap = with(density) { 8.dp.toPx() }
     val anchor = target.bounds.translate(-origin)
-    val reactionsGap = reactionsSize.height + gap
+    val failed = target.message.delivery == Delivery.Failed
+    val reactionsGap = if (failed) 0f else reactionsSize.height + gap
     val fitsAbove = anchor.top - reactionsGap >= edge
     var reactionsTop = if (fitsAbove) anchor.top - reactionsGap else anchor.bottom + gap
     var actionsTop = if (fitsAbove) anchor.bottom + gap else reactionsTop + reactionsGap
@@ -120,41 +136,47 @@ private fun MessageActions(
             .pointerInput(Unit) { detectTapGestures { removal.menu = null } },
     ) {
         val widest = with(density) { (screen.width - edge * 2).coerceAtLeast(0f).toDp() }
-        Row(
-            Modifier
-                .placedAt { IntOffset(alongside(reactionsSize.width).roundToInt(), reactionsTop.roundToInt()) }
-                .onSizeChanged { reactionsSize = it }
-                .graphicsLayer {
-                    val shown = reactionsIn.value
-                    alpha = shown
-                    scaleX = 0.94f + 0.06f * shown
-                    scaleY = scaleX
-                    translationY = (1 - shown) * 6.dp.toPx()
-                    transformOrigin = TransformOrigin(if (target.mine) 1f else 0f, 0f)
-                }
-                .shadow(14.dp, CircleShape)
-                .background(BG.colors.card, CircleShape)
-                .widthIn(max = widest)
-                .clip(CircleShape)
-                .horizontalScroll(rememberScrollState())
-                .padding(4.dp)
-                .semantics { contentDescription = "React" },
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            reactions.forEach { emoji ->
-                Box(
-                    Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .clickable(role = Role.Button) {
-                            close()
-                            onNotice("Reactions aren't in the app yet.")
-                        }
-                        .alpha(0.45f)
-                        .semantics { contentDescription = "React with $emoji, not in the app yet" },
-                    Alignment.Center,
-                ) {
-                    Text(emoji, style = type(22.sp))
+        if (!failed) {
+            Row(
+                Modifier
+                    .placedAt { IntOffset(alongside(reactionsSize.width).roundToInt(), reactionsTop.roundToInt()) }
+                    .onSizeChanged { reactionsSize = it }
+                    .graphicsLayer {
+                        val shown = reactionsIn.value
+                        alpha = shown
+                        scaleX = 0.94f + 0.06f * shown
+                        scaleY = scaleX
+                        translationY = (1 - shown) * 6.dp.toPx()
+                        transformOrigin = TransformOrigin(if (target.mine) 1f else 0f, 0f)
+                    }
+                    .shadow(14.dp, CircleShape)
+                    .background(BG.colors.card, CircleShape)
+                    .widthIn(max = widest)
+                    .clip(CircleShape)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(4.dp)
+                    .semantics { contentDescription = "React" },
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                REACTION_EMOJI.forEach { emoji ->
+                    val reacted = Reaction(emoji, actions.role) in target.message.reactions
+                    Box(
+                        Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(if (reacted) BG.colors.sand else Color.Transparent)
+                            .clickable(role = Role.Button) {
+                                close()
+                                actions.onReact(target.message, emoji)
+                            }
+                            .semantics {
+                                contentDescription = "React with $emoji"
+                                selected = reacted
+                            },
+                        Alignment.Center,
+                    ) {
+                        Text(emoji, style = type(22.sp))
+                    }
                 }
             }
         }
@@ -175,15 +197,22 @@ private fun MessageActions(
                 .width(IntrinsicSize.Max)
                 .widthIn(min = 200.dp),
         ) {
-            MenuItem(BGGlyph.Chat, "Reply", muted = true) {
-                close()
-                onNotice("Replying isn't in the app yet.")
+            if (failed) {
+                MenuItem(BGGlyph.Share, "Try again") {
+                    close()
+                    actions.onRetry(target.message)
+                }
+            } else {
+                MenuItem(BGGlyph.Chat, "Reply") {
+                    close()
+                    actions.onReply(target.message)
+                }
             }
             MenuItem(BGGlyph.Copy, "Copy text") {
                 close()
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("Message", target.message.body))
-                onNotice("Copied")
+                clipboard.setPrimaryClip(ClipData.newPlainText("Message", target.message.shownText))
+                actions.onNotice("Copied")
             }
             if (target.mine) {
                 MenuItem(BGGlyph.Trash, "Delete", color = BG.colors.error) {
@@ -236,12 +265,15 @@ internal fun ConfirmRemoval(
     error: String?,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
+    confirmLabel: String = "Delete",
+    busyLabel: String = "Deleting…",
+    cancelLabel: String = "Cancel",
 ) {
     Dialog(onDismissRequest = { if (!busy) onCancel() }) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(BG.colors.card, RoundedCornerShape(28.dp))
+                .background(BG.colors.card, RoundedCornerShape(BGRadius.card))
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -252,13 +284,14 @@ internal fun ConfirmRemoval(
             )
             Text(message, style = type(15.sp, BG.colors.ink2))
             BGErrorToast(error)
-            Row(
+            FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                BGButton("Cancel", onCancel, variant = BGButtonVariant.Deny, size = BGButtonSize.Md, enabled = !busy)
+                BGButton(cancelLabel, onCancel, variant = BGButtonVariant.Deny, size = BGButtonSize.Md, enabled = !busy)
                 BGButton(
-                    if (busy) "Deleting…" else "Delete",
+                    if (busy) busyLabel else confirmLabel,
                     onConfirm,
                     variant = BGButtonVariant.DangerSoft,
                     size = BGButtonSize.Md,

@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -69,7 +68,7 @@ import com.betterguests.ui.BGTextField
 import com.betterguests.ui.BGTopBar
 import java.time.ZoneId
 
-private val panelShape = RoundedCornerShape(BGRadius.actionCard)
+private val panelShape = RoundedCornerShape(BGRadius.card)
 
 @Composable
 fun ReservationScreen(
@@ -102,10 +101,9 @@ fun ReservationScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = tabBarClearance),
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         val booking = reservation?.booking
@@ -117,18 +115,19 @@ fun ReservationScreen(
             },
             heading = true,
             onBack = onBack,
+            close = true,
         )
         when (load) {
             Load.Loading -> ReservationSkeleton()
             Load.Failed -> EmptyState(
                 R.drawable.empty_lantern,
                 "This reservation didn't load",
-                "Check your connection and try again.",
+                "Check your connection.",
                 actionLabel = "Try again",
                 onAction = model::refresh,
             )
             is Load.Ready -> if (reservation == null) {
-                EmptyState(R.drawable.empty_compass, "Reservation not found", "It may have been removed.")
+                EmptyState(R.drawable.empty_compass, "Reservation not found")
             } else {
                 Guest(reservation.booking, member)
                 GuestReviewSummary(member, reservation.booking.id)
@@ -156,15 +155,15 @@ fun ReservationScreen(
                     )
                     message()
                     if (decision.idLapsed) {
-                        IdLapsed { onUnavailable("Verifying your ID is on the website for now.") }
+                        IdLapsed { onUnavailable("Verify your ID on the website.") }
                     }
                 } else {
                     message()
                     when {
                         reservation.cashBackFailed -> EmptyState(
                             R.drawable.empty_lantern,
-                            "Chore photos did not load",
-                            "Check your connection and try again.",
+                            "Chore photos didn’t load",
+                            "Check your connection.",
                             actionLabel = "Try again",
                             onAction = model::refresh,
                         )
@@ -208,7 +207,7 @@ private fun Guest(booking: Booking, member: MemberSource) {
 @Composable
 private fun StayTimes(booking: Booking, stay: TripStay?) {
     Column(
-        Modifier.fillMaxWidth().raisedPanel(panelShape).padding(20.dp),
+        Modifier.fillMaxWidth().raisedPanel(panelShape).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
@@ -234,7 +233,7 @@ private fun Moment(label: String, day: String, time: String?, modifier: Modifier
 @Composable
 private fun Money(booking: Booking) {
     Column(
-        Modifier.fillMaxWidth().raisedPanel(panelShape).padding(20.dp),
+        Modifier.fillMaxWidth().raisedPanel(panelShape).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         PriceLine(booking.stayLine, formatCents(booking.stayCents))
@@ -393,7 +392,7 @@ private fun TaskPhoto(
             )
             val submissionId = task.submissionId
             when {
-                submissionId == null -> Problem("We cannot review this photo yet. Open this reservation again to retry.")
+                submissionId == null -> Problem("Reopen this reservation to review this photo.")
                 rejecting -> {
                     BGTextField(
                         note,

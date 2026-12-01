@@ -106,7 +106,7 @@ fun GuestReviewSummary(member: MemberSource, bookingId: String) {
             .fillMaxWidth()
             .background(BG.colors.sunken, shape)
             .border(1.dp, BG.colors.hairline, shape)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

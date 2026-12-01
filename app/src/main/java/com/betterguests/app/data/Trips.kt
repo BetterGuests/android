@@ -177,7 +177,7 @@ fun groupTrips(bookings: List<Booking>, today: String): TripGroups {
     return TripGroups(now, upcoming, past, cancelled)
 }
 
-enum class TripAction { None, Pay, CheckIn, Checkout, Rebook }
+enum class TripAction { None, Pay, CheckIn, Checkout, Review, SeeReviews, Rebook }
 
 enum class StepState { Done, Now, Todo }
 
@@ -195,30 +195,34 @@ data class TripCardModel(
 private data class Next(val headline: String, val note: String = "", val action: TripAction = TripAction.None)
 
 private const val REVIEW_STEP = 4
+private const val STEP_COUNT = 5
 
 private fun Booking.isConfirmingPayment(): Boolean =
     status == BookingStatus.Pending && paymentStatus in setOf("authorized", "succeeded")
 
-private fun finishedStay() = Next("Stay finished", action = TripAction.Rebook)
+private fun finishedStay(booking: Booking, reviews: BookingReviews?): Next = when {
+    reviews?.canReview == true -> Next("How was your stay?", action = TripAction.Review)
+    reviews?.hasMine == true || reviews?.hasTheirs == true ->
+        Next("Stay finished", action = TripAction.SeeReviews)
+    else -> Next("Stay finished", action = TripAction.Rebook)
+}
 
-private fun stayNext(booking: Booking, stay: TripStay, now: Instant): Next {
+private fun stayNext(booking: Booking, stay: TripStay, reviews: BookingReviews?, now: Instant): Next {
     val checkoutOpens = instantOf(stay.checkOutOpensAt)
     val staying = stay.phase == "check_in_open" || stay.phase == "checked_in"
     return when {
-        stay.phase == "completed" -> finishedStay()
-        stay.canCheckIn ->
-            Next("Check-in is open", "Tell ${booking.hostName} once you are inside.", TripAction.CheckIn)
+        stay.phase == "completed" -> finishedStay(booking, reviews)
+        stay.canCheckIn -> Next("Check-in is open", action = TripAction.CheckIn)
         staying && checkoutOpens != null && !now.isBefore(checkoutOpens) -> Next(
             "Time to check out",
             "Leave by ${formatMoment(stay.checkOutAt, stay.timeZone)}.",
             TripAction.Checkout,
         )
-        stay.phase == "checked_out" ->
-            Next("You are checked out", "Finish the last steps and leave a review.", TripAction.Checkout)
+        stay.phase == "checked_out" -> Next("You are checked out", action = TripAction.Checkout)
         stay.phase == "checked_in" ->
-            Next("Enjoy your stay", "Checkout steps open ${formatMoment(stay.checkOutOpensAt, stay.timeZone)}.")
+            Next("Checked in", "Checkout steps open ${formatMoment(stay.checkOutOpensAt, stay.timeZone)}.")
         stay.phase == "arrival_ready" || stay.phase == "check_in_open" ->
-            Next("Almost time", "Check-in is ${formatMoment(stay.checkInAt, stay.timeZone)}.")
+            Next("Check-in soon", "Check-in is ${formatMoment(stay.checkInAt, stay.timeZone)}.")
         else -> Next(
             "You are booked",
             if (stay.arrival != null) {
@@ -231,52 +235,59 @@ private fun stayNext(booking: Booking, stay: TripStay, now: Instant): Next {
 }
 
 private fun declinedNote(booking: Booking): String {
-    val released = "Any hold on your card is released. Try other dates."
+    val released = "Any card hold is released."
     if (booking.declineReason.isEmpty()) return released
     return "${booking.hostName} said: “${booking.declineReason}”\n\n$released"
 }
 
-private fun guestNext(booking: Booking, stay: TripStay?, now: Instant): Next = when (booking.status) {
+private fun guestNext(
+    booking: Booking,
+    stay: TripStay?,
+    reviews: BookingReviews?,
+    now: Instant,
+): Next = when (booking.status) {
     BookingStatus.Requested -> Next(
         "Waiting for ${booking.hostName}",
         if (booking.paymentStatus == "authorized") {
-            "They have 12 hours to answer, never past check-in. Your card is on hold and is charged only if they approve."
+            "Answer due in 12 hours, or by check-in if sooner. Card on hold, charged only if approved."
         } else {
-            "We are confirming the hold on your card. You are charged only if they approve."
+            "Confirming card hold. Charged only if approved."
         },
     )
     BookingStatus.Pending -> if (booking.isConfirmingPayment()) {
-        Next("${booking.hostName} said yes", "We are taking your payment. You do not need to pay again.")
+        Next("${booking.hostName} said yes", "Taking payment. Don’t pay again.")
     } else {
         Next("Pay to confirm", "${booking.hostName} approved these dates.", TripAction.Pay)
     }
     BookingStatus.Declined ->
         Next("${booking.hostName} can not host these dates", declinedNote(booking), TripAction.Rebook)
     BookingStatus.Cancelled -> Next("Booking cancelled", action = TripAction.Rebook)
-    BookingStatus.Completed -> stay?.let { stayNext(booking, it, now) } ?: finishedStay()
-    BookingStatus.Confirmed -> stay?.let { stayNext(booking, it, now) } ?: Next("You are booked")
+    BookingStatus.Completed ->
+        stay?.let { stayNext(booking, it, reviews, now) } ?: finishedStay(booking, reviews)
+    BookingStatus.Confirmed -> stay?.let { stayNext(booking, it, reviews, now) } ?: Next("You are booked")
 }
 
-private fun currentStep(booking: Booking, stay: TripStay?): Int {
+private fun currentStep(booking: Booking, stay: TripStay?, reviewed: Boolean): Int {
     if (booking.status == BookingStatus.Requested || booking.status == BookingStatus.Pending) return 1
     val phase = stay?.phase ?: if (booking.status == BookingStatus.Completed) "completed" else "upcoming"
     return when (phase) {
-        "completed", "checked_out" -> REVIEW_STEP
+        "completed" -> if (reviewed) STEP_COUNT else REVIEW_STEP
+        "checked_out" -> REVIEW_STEP
         "checked_in" -> 3
         else -> 2
     }
 }
 
-private fun stepsFor(booking: Booking, stay: TripStay?): List<TripStep> {
+private fun stepsFor(booking: Booking, stay: TripStay?, reviewed: Boolean): List<TripStep> {
     if (booking.status == BookingStatus.Declined || booking.status == BookingStatus.Cancelled) return emptyList()
-    val current = currentStep(booking, stay)
+    val current = currentStep(booking, stay, reviewed)
     val requested = booking.status == BookingStatus.Requested
     fun moment(iso: String?, day: String) =
         if (stay != null && !iso.isNullOrEmpty()) formatMoment(iso, stay.timeZone) else formatDay(day)
     val steps = listOf(
         "Request sent" to "",
         (if (requested) "${booking.hostName} approves" else "${booking.hostName} approved") to
-            (if (requested) "Your card is charged then." else ""),
+            (if (requested) "Card charged then." else ""),
         "Check-in" to moment(stay?.checkInAt, booking.startsOn),
         "Checkout" to moment(stay?.checkOutAt, booking.endsOn),
         "Review" to "",
@@ -298,8 +309,13 @@ internal fun totalLabel(booking: Booking): String = when {
     else -> "Total"
 }
 
-fun tripCard(booking: Booking, stay: TripStay?, now: Instant = Instant.now()): TripCardModel {
-    val next = guestNext(booking, stay, now)
+fun tripCard(
+    booking: Booking,
+    stay: TripStay?,
+    reviews: BookingReviews? = null,
+    now: Instant = Instant.now(),
+): TripCardModel {
+    val next = guestNext(booking, stay, reviews, now)
     val open = booking.status == BookingStatus.Requested || booking.status == BookingStatus.Pending
     return TripCardModel(
         headline = next.headline,
@@ -307,6 +323,6 @@ fun tripCard(booking: Booking, stay: TripStay?, now: Instant = Instant.now()): T
         action = next.action,
         totalLabel = totalLabel(booking),
         canWithdraw = open && !booking.isConfirmingPayment(),
-        steps = stepsFor(booking, stay),
+        steps = stepsFor(booking, stay, reviews?.hasMine == true),
     )
 }

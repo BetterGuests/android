@@ -1,0 +1,29 @@
+{
+ "sample-booking-1": {
+  "role": "guest",
+  "can_cancel": true,
+  "amount_cents": 80000,
+  "cleaning_fee_cents": 9000,
+  "refund_cents": 80000,
+  "currency": "usd",
+  "free_until": "2026-12-06T22:00:00Z",
+  "can_report": false
+ },
+ "sample-booking-checkout": {
+  "role": "guest",
+  "can_cancel": false,
+  "amount_cents": 80000,
+  "refund_cents": 0,
+  "currency": "usd",
+  "can_report": true,
+  "report_closes_at": "2026-12-01T22:00:00Z"
+ },
+ "sample-booking-canceled": {
+  "role": "guest",
+  "cancellation": {
+   "cancelled_by": "host",
+   "refund_cents": 72600,
+   "refund_status": "succeeded"
+  }
+ }
+}

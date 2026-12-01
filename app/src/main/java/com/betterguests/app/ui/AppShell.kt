@@ -1,18 +1,19 @@
 package com.betterguests.app.ui
 
+import android.os.Bundle
 import android.widget.Toast
+import com.betterguests.app.data.DateSelection
+import com.betterguests.app.data.ListingReads
+import com.betterguests.app.data.parseDay
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.betterguests.app.R
 import com.betterguests.app.data.MemberSource
 import com.betterguests.app.data.Session
 import com.betterguests.app.data.SessionProvider
-import java.io.IOException
-import kotlinx.coroutines.launch
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
@@ -24,12 +25,20 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.lifecycle.createSavedStateHandle
+import com.betterguests.app.data.AndroidPhotoFiles
+import com.betterguests.app.data.CheckoutEntry
+import com.betterguests.app.data.checkoutRoute
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.betterguests.app.data.webPageUrl
+import com.betterguests.app.BuildConfig
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -37,6 +46,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.betterguests.app.DebugTools
 import com.betterguests.app.data.StaysSource
 import com.betterguests.ui.BG
@@ -46,18 +56,28 @@ import com.betterguests.ui.BGRow
 
 private const val STAY_ROUTE = "stay/{id}"
 private const val TRIP_ROUTE = "trip/{id}"
+private const val CHECKOUT_ROUTE = "trip/{id}/checkout?from={from}"
+private const val REVIEWS_STUB = "Reviews aren't in the app yet."
 private const val THREAD_ROUTE = "thread/{id}"
 private const val SEARCH_ROUTE = "search"
-private const val BOOK_ROUTE = "book/{id}"
+private const val BOOK_ROUTE = "book/{id}?from={from}&until={until}"
+private const val STAY_MAP_ROUTE = "map/{id}"
+private const val MAP_ROUTE = "map"
+private const val WEB_ROUTE = "web/{slug}"
 private const val LISTINGS_ROUTE = "hosting/listings"
-private const val RESERVATION_ROUTE = "reservation/{id}"
+private const val RESERVATION_PREFIX = "reservation/"
 private const val REQUESTS_ROUTE = "hosting/requests"
 private const val GALLERY_ROUTE = "gallery"
 private const val AUTH_ROUTE = "auth"
-private const val NO_CONVERSATION = "Starting a conversation isn't in the app yet."
 
 @Composable
-fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Boolean = false) {
+fun AppShell(
+    source: StaysSource,
+    reads: ListingReads,
+    sessions: SessionProvider,
+    startAtSignIn: Boolean = false,
+    startRoute: String? = null,
+) {
     val navigation = rememberNavController()
     val entry by navigation.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -75,7 +95,7 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
     val tabs = Tab.barFor(hasListings)
     val selected = when (route) {
         TRIP_ROUTE -> Tab.Trips
-        LISTINGS_ROUTE, REQUESTS_ROUTE, RESERVATION_ROUTE -> Tab.Hosting.takeIf { it in tabs }
+        LISTINGS_ROUTE, REQUESTS_ROUTE -> Tab.Hosting.takeIf { it in tabs }
         else -> tabs.firstOrNull { it.route == route }
     }
     val signIn = {
@@ -89,6 +109,19 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
         LaunchedEffect(Unit) { signIn() }
     }
     val findStay = { navigation.openTab(Tab.Explore) }
+    val photoFiles = remember(context) { AndroidPhotoFiles(context.applicationContext) }
+    val openPage = { slug: String -> navigation.navigate("web/$slug") }
+    var reservationId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    if (startRoute != null) {
+        LaunchedEffect(Unit) {
+            if (startRoute.startsWith(RESERVATION_PREFIX)) {
+                reservationId = startRoute.removePrefix(RESERVATION_PREFIX)
+            } else {
+                navigation.navigate(startRoute)
+            }
+        }
+    }
 
     val backdrop = rememberHazeState()
     Box(Modifier.fillMaxSize()) {
@@ -104,7 +137,8 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                     explore,
                     onOpenStay = { navigation.navigate("stay/$it") },
                     onSearch = { navigation.navigate(SEARCH_ROUTE) },
-                    onSave = { notify("Saving needs sign in, which isn't in the app yet.") },
+                    onSave = { notify("Saving stays isn't in the app yet.") },
+                    onMap = { navigation.navigate(MAP_ROUTE) },
                 )
             }
             composable(SEARCH_ROUTE) {
@@ -119,11 +153,52 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
             }
             composable(STAY_ROUTE) { destination ->
                 val id = destination.arguments?.getString("id").orEmpty()
+                val signedIn = session as? Session.SignedIn
+                val opener = rememberThreadOpener(signedIn?.member) { navigation.navigate("thread/$it") }
+                val owned = (hostingState as? Load.Ready)?.value?.overview?.listings?.any { it.id == id } == true
                 StayDetailScreen(
-                    viewModel { StayViewModel(source, id) },
+                    viewModel { ListingViewModel(source, reads, id) },
+                    quotes = viewModel { QuoteViewModel(source, id) },
+                    searchDates = explore.criteria.value.dates,
                     onBack = { navigation.popBackStack() },
-                    onBook = { navigation.navigate("book/$id") },
+                    onBook = { navigation.navigate("book/$id?from=${it.start}&until=${it.end}") },
+                    onOpenMap = { navigation.navigate("map/$id") },
+                    onOpenPage = openPage,
                     onUnavailable = notify,
+                    onMessageHost = {
+                        if (signedIn == null) signIn() else opener.aboutListing(id)
+                    }.takeUnless { owned },
+                    openingChat = opener.opening,
+                )
+            }
+            composable(MAP_ROUTE) {
+                MapSearchScreen(
+                    explore,
+                    onBack = { navigation.popBackStack() },
+                    onSearch = { navigation.navigate(SEARCH_ROUTE) },
+                    onOpenStay = { navigation.navigate("stay/$it") },
+                )
+            }
+            composable(STAY_MAP_ROUTE) { destination ->
+                val id = destination.arguments?.getString("id").orEmpty()
+                StayMapScreen(
+                    viewModel { LoadViewModel { source.stay(id) } },
+                    viewModel { NearbyViewModel(reads, id) },
+                    onBack = { navigation.popBackStack() },
+                    onNotice = notify,
+                )
+            }
+            composable(WEB_ROUTE) { destination ->
+                val slug = destination.arguments?.getString("slug").orEmpty()
+                WebPageScreen(
+                    webPageUrl(BuildConfig.WEB_BASE_URL, slug),
+                    BuildConfig.WEB_BASE_URL,
+                    onBack = { navigation.popBackStack() },
+                    onScreen = { screen ->
+                        val tab = Tab.entries.firstOrNull { it.route == screen }
+                        if (tab != null) navigation.openTab(tab) else navigation.navigate(screen)
+                    },
+                    onNotice = notify,
                 )
             }
             composable(BOOK_ROUTE) { destination ->
@@ -132,7 +207,7 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                 BookingScreen(
                     viewModel { LoadViewModel { loadBooking(source, id) } },
                     quotes = viewModel { QuoteViewModel(source, id) },
-                    initialDates = criteria.dates,
+                    initialDates = datesFrom(destination.arguments, criteria.dates),
                     initialParty = criteria.party,
                     signedIn = session is Session.SignedIn,
                     onClose = { navigation.popBackStack() },
@@ -145,25 +220,55 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                         viewModel(key = "trips-${member.account.id}") {
                             LoadViewModel { loadTrips(member.member, source) }
                         },
+                        realtime = member.member.realtime,
                         onOpenTrip = { navigation.navigate("trip/$it") },
                         onFindStay = findStay,
+                        onReview = { notify(REVIEWS_STUB) },
                     )
                 }
             }
             composable(TRIP_ROUTE) { destination ->
                 val id = destination.arguments?.getString("id").orEmpty()
                 MembersOnly(session, SignInPrompt.Trips, signIn) { member ->
-                    val scope = rememberCoroutineScope()
+                    val opener = rememberThreadOpener(member.member) { navigation.navigate("thread/$it") }
                     TripDetailScreen(
                         viewModel(key = "trip-${member.account.id}-$id") {
                             LoadViewModel { loadTrip(member.member, source, id) }
                         },
-                        onBack = { navigation.popBackStack() },
-                        onOpenStay = { navigation.navigate("stay/$it") },
-                        onMessage = { bookingId ->
-                            scope.launch { openThread(member.member, bookingId, navigation, notify) }
+                        viewModel(key = "trip-actions-${member.account.id}-$id") {
+                            TripActionsViewModel(member.member)
                         },
-                        onUnavailable = notify,
+                        member.member.realtime,
+                        messaging = opener.opening,
+                        onHostBooking = {
+                            navigation.popBackStack(TRIP_ROUTE, inclusive = true)
+                            reservationId = it
+                        },
+                        links = TripDetailLinks(
+                            onOpenStay = { navigation.navigate("stay/$it") },
+                            onMessage = opener.aboutBooking,
+                            onCheckout = { navigation.navigate(checkoutRoute(it)) },
+                            onPhotos = { navigation.navigate(checkoutRoute(it, CheckoutEntry.Photos)) },
+                            onNotice = notify,
+                            onBack = { navigation.popBackStack() },
+                        ),
+                    )
+                }
+            }
+            composable(
+                CHECKOUT_ROUTE,
+                arguments = listOf(navArgument("from") { nullable = true }),
+            ) { destination ->
+                val id = destination.arguments?.getString("id").orEmpty()
+                val from = CheckoutEntry.from(destination.arguments?.getString("from"))
+                MembersOnly(session, SignInPrompt.Trips, signIn) { member ->
+                    CheckoutScreen(
+                        viewModel(key = "checkout-${member.account.id}-$id") {
+                            val memory = SavedStateMemory(createSavedStateHandle())
+                            CheckoutViewModel(member.member, id, memory, photoFiles, from)
+                        },
+                        onClose = { navigation.backToTrip(id) },
+                        onNotice = notify,
                     )
                 }
             }
@@ -175,8 +280,9 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                         },
                         onOpen = { navigation.navigate("thread/$it") },
                         onFindStay = findStay,
+                        realtime = member.member.realtime,
                         onDelete = member.member::deleteConversation,
-                        onUnavailable = notify,
+                        onPin = member.member::pinConversation,
                     )
                 }
             }
@@ -185,14 +291,14 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                 MembersOnly(session, SignInPrompt.Messages, signIn) { member ->
                     ThreadScreen(
                         viewModel(key = "thread-${member.account.id}-$id") {
-                            LoadViewModel { loadThread(member.member, source, id) }
+                            ThreadViewModel(member.member, source, id, threadDrafts, "${member.account.id}/$id")
                         },
-                        onDelete = { messageId -> member.member.deleteMessage(id, messageId) },
+                        member.member.realtime,
                         onBack = { navigation.popBackStack() },
                         onViewStay = { navigation.navigate("trip/$it") },
                         onOpenListing = { navigation.navigate("stay/$it") },
-                        onOpenReservation = { navigation.navigate("reservation/$it") },
-                        onUnavailable = notify,
+                        onOpenReservation = { reservationId = it },
+                        onNotice = notify,
                     )
                 }
             }
@@ -201,7 +307,7 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                     hosting?.let { model ->
                         HostingScreen(
                             model,
-                            onOpenReservation = { navigation.navigate("reservation/$it") },
+                            onOpenReservation = { reservationId = it },
                             onOpenListings = { navigation.navigate(LISTINGS_ROUTE) },
                             onOpenStay = { navigation.navigate("stay/$it") },
                             onUnavailable = notify,
@@ -212,11 +318,7 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
             }
             composable(REQUESTS_ROUTE) {
                 MembersOnly(session, SignInPrompt.Hosting, signIn) { member ->
-                    val messages = rememberHostThreadOpener(
-                        member.member,
-                        onFound = { navigation.navigate("thread/$it") },
-                        onMissing = { notify(NO_CONVERSATION) },
-                    )
+                    val messages = rememberThreadOpener(member.member) { navigation.navigate("thread/$it") }
                     val requests = viewModel(key = "requests-${member.account.id}") {
                         LoadViewModel { member.member.hostRequests() }
                     }
@@ -232,9 +334,9 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                             requests.reload()
                             hosting?.reload()
                         },
-                        onOpenReservation = { navigation.navigate("reservation/$it") },
+                        onOpenReservation = { reservationId = it },
                         messaging = messages.opening,
-                        onMessage = messages.open,
+                        onMessage = messages.aboutBooking,
                         onUnavailable = notify,
                     )
                 }
@@ -251,36 +353,6 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                     }
                 }
             }
-            composable(RESERVATION_ROUTE) { destination ->
-                val id = destination.arguments?.getString("id").orEmpty()
-                MembersOnly(session, SignInPrompt.Hosting, signIn) { member ->
-                    val messages = rememberHostThreadOpener(
-                        member.member,
-                        onFound = { navigation.navigate("thread/$it") },
-                        onMissing = { notify(NO_CONVERSATION) },
-                    )
-                    val reservation = viewModel(key = "reservation-${member.account.id}-$id") {
-                        LoadViewModel { loadReservation(member.member, id) }
-                    }
-                    ReservationScreen(
-                        reservation,
-                        viewModel(key = "decision-${member.account.id}-$id") { DecisionViewModel(member.member) },
-                        viewModel(key = "photos-${member.account.id}-$id") { PhotoReviewViewModel(member.member) },
-                        member.member,
-                        onBack = { navigation.popBackStack() },
-                        onSettled = { decided ->
-                            if (decided != null) {
-                                reservation.update { it?.copy(booking = decided) }
-                            }
-                            reservation.reload { current, fresh -> current?.refreshedBy(fresh) ?: fresh }
-                            hosting?.reload()
-                        },
-                        messaging = messages.opening,
-                        onMessage = messages.open,
-                        onUnavailable = notify,
-                    )
-                }
-            }
             composable(Tab.Profile.route) {
                 val controls = @Composable { DebugControls { navigation.navigate(GALLERY_ROUTE) } }
                 val member = session as? Session.SignedIn
@@ -293,7 +365,10 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                             .padding(bottom = tabBarClearance),
                     ) {
                         SignInState(SignInPrompt.Profile, signIn)
-                        Box(Modifier.padding(horizontal = 16.dp)) { controls() }
+                        Column(Modifier.padding(horizontal = 16.dp)) {
+                            AboutRows(openPage)
+                            controls()
+                        }
                     }
                 } else {
                     val profile = viewModel(key = "profile-${member.account.id}") {
@@ -307,6 +382,7 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                         onUnavailable = notify,
                         onFindStay = findStay,
                         onOpenStay = { navigation.navigate("stay/$it") },
+                        onOpenPage = openPage,
                         debugControls = controls,
                     )
                 }
@@ -317,6 +393,45 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
                 }
             }
             DebugTools.gallery?.let { gallery -> composable(GALLERY_ROUTE) { gallery() } }
+        }
+        (session as? Session.SignedIn)?.let { member ->
+            reservationId?.let { id ->
+                key(id) {
+                    ReservationSheet(onClose = { reservationId = null }) { dismiss ->
+                        val messages = rememberThreadOpener(member.member) {
+                            reservationId = null
+                            navigation.navigate("thread/$it")
+                        }
+                        val reservation = viewModel(key = "reservation-${member.account.id}-$id") {
+                            LoadViewModel { loadReservation(member.member, id) }
+                        }
+                        ReservationScreen(
+                            reservation,
+                            viewModel(key = "decision-${member.account.id}-$id") { DecisionViewModel(member.member) },
+                            viewModel(key = "photos-${member.account.id}-$id") { PhotoReviewViewModel(member.member) },
+                            member.member,
+                            onBack = dismiss,
+                            onSettled = { decided ->
+                                if (decided != null) {
+                                    reservation.update { it?.copy(booking = decided) }
+                                }
+                                reservation.reload { current, fresh -> current?.refreshedBy(fresh) ?: fresh }
+                                hosting?.reload()
+                            },
+                            messaging = messages.opening,
+                            onMessage = messages.aboutBooking,
+                            onUnavailable = notify,
+                        )
+                    }
+                }
+            }
+        }
+        (session as? Session.SignedIn)?.let { member ->
+            CashBackCelebration(
+                viewModel(key = "celebration-${member.account.id}") { CelebrationViewModel(member.member) },
+                member.member,
+                onReadReview = { notify(REVIEWS_STUB) },
+            )
         }
         if (selected != null) {
             BottomBar(
@@ -331,21 +446,17 @@ fun AppShell(source: StaysSource, sessions: SessionProvider, startAtSignIn: Bool
     }
 }
 
-private suspend fun openThread(
-    member: MemberSource,
-    bookingId: String,
-    navigation: NavHostController,
-    notify: (String) -> Unit,
-) {
-    val thread = try {
-        member.conversations().firstOrNull { it.stay?.bookingId == bookingId }
-    } catch (_: IOException) {
-        null
-    }
-    if (thread != null) {
-        navigation.navigate("thread/${thread.id}")
+private fun datesFrom(arguments: Bundle?, otherwise: DateSelection): DateSelection {
+    val start = arguments?.getString("from")?.let(::parseDay)
+    val end = arguments?.getString("until")?.let(::parseDay)
+    return if (start == null || end == null) otherwise else DateSelection(start, end)
+}
+
+private fun NavHostController.backToTrip(id: String) {
+    if (previousBackStackEntry?.destination?.route == TRIP_ROUTE) {
+        popBackStack()
     } else {
-        notify(NO_CONVERSATION)
+        navigate("trip/$id") { popUpTo(CHECKOUT_ROUTE) { inclusive = true } }
     }
 }
 
@@ -357,16 +468,16 @@ private fun NavHostController.openTab(tab: Tab) {
     }
 }
 
-private enum class SignInPrompt(@DrawableRes val art: Int, val title: String, val message: String) {
-    Trips(R.drawable.empty_suitcase, "Sign in to view your trips", "Your dates, door codes and hosts live here."),
-    Messages(R.drawable.empty_guests, "Sign in to view your messages", "Conversations with your hosts and guests live here."),
-    Hosting(R.drawable.empty_guests, "Sign in to manage your hosting", "Requests, reservations and listings live here."),
-    Profile(R.drawable.empty_guests, "Sign in to view your profile", "Your wishlists, listings and reviews live here."),
+private enum class SignInPrompt(@DrawableRes val art: Int, val title: String) {
+    Trips(R.drawable.empty_suitcase, "Sign in to view your trips"),
+    Messages(R.drawable.empty_guests, "Sign in to view your messages"),
+    Hosting(R.drawable.empty_guests, "Sign in to manage your hosting"),
+    Profile(R.drawable.empty_guests, "Sign in to view your profile"),
 }
 
 @Composable
 private fun SignInState(prompt: SignInPrompt, onSignIn: () -> Unit, modifier: Modifier = Modifier) {
-    EmptyState(prompt.art, prompt.title, prompt.message, modifier, "Log in or sign up", onSignIn)
+    EmptyState(prompt.art, prompt.title, modifier = modifier, actionLabel = "Log in or sign up", onAction = onSignIn)
 }
 
 @Composable

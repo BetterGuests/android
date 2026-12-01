@@ -34,30 +34,30 @@ class AuthFailure(val code: String?, val detail: String = "") : Exception(code ?
     }
 }
 
-private const val WRONG_CODE_COPY = "That code is not right. Check it and try again."
+private const val WRONG_CODE_COPY = "Wrong code. Try again."
 private const val RATE_COPY = "Too many tries. Wait a minute, then try again."
-private const val CAPTCHA_COPY = "We could not confirm you are a person. Try again."
-private const val FALLBACK_COPY = "Something went wrong on our end. Try again in a moment."
+private const val CAPTCHA_COPY = "Human check failed. Try again."
+private const val FALLBACK_COPY = "Something went wrong. Try again."
 
 private val ERROR_COPY = mapOf(
     "form_code_incorrect" to WRONG_CODE_COPY,
     "verification_failed" to WRONG_CODE_COPY,
-    "verification_expired" to "That code has expired. Send a new one.",
+    "verification_expired" to "Code expired. Send a new one.",
     "too_many_requests" to RATE_COPY,
     "rate_limit_exceeded" to RATE_COPY,
-    AuthFailure.NETWORK to "We could not reach BetterGuests. Check your connection and try again.",
-    "form_param_format_invalid" to "That does not look right. Check it and try again.",
-    "form_identifier_exists" to "That is already in use. Try signing in again.",
+    AuthFailure.NETWORK to "Check your connection and try again.",
+    "form_param_format_invalid" to "Check it and try again.",
+    "form_identifier_exists" to "Already in use. Try signing in.",
     "captcha_invalid" to CAPTCHA_COPY,
     "captcha_failed" to CAPTCHA_COPY,
     "captcha_unavailable" to CAPTCHA_COPY,
-    "identifier_not_supported" to "We cannot send a code to that. Try another way in.",
-    "strategy_for_user_invalid" to "We cannot send a code to that. Try another way in.",
-    "extra_step_required" to "This account needs one more step that is not ready here yet. Contact support.",
-    "sign_up_incomplete" to "We need one more detail to finish your account. Contact support.",
-    "oauth_failed" to "That did not work. Try again, or use your email.",
-    "external_account_not_found" to "We could not set up an account with that login. Try your email.",
-    "external_account_exists" to "That login is already linked to an account. Try signing in again.",
+    "identifier_not_supported" to "Cannot send a code to that. Try another sign-in method.",
+    "strategy_for_user_invalid" to "Cannot send a code to that. Try another sign-in method.",
+    "extra_step_required" to "This account needs a step the app does not support yet. Contact support.",
+    "sign_up_incomplete" to "Account setup is incomplete. Contact support.",
+    "oauth_failed" to "Sign-in failed. Try again or use your email.",
+    "external_account_not_found" to "No account for that login. Try your email.",
+    "external_account_exists" to "Login already linked. Try signing in.",
 )
 
 private val emailPattern = Regex("""^[^\s@]+@[^\s@]+\.[^\s@]+$""")

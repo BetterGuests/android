@@ -28,5 +28,89 @@
    "wifi_password": "sample-wifi",
    "checkout_instructions": "Leave towels in the hamper and lock the door."
   }
+ },
+ "sample-booking-checkout": {
+  "booking_id": "sample-booking-checkout",
+  "listing_id": "fixture-1",
+  "listing_title": "Canyon casita",
+  "role": "guest",
+  "phase": "checked_in",
+  "starts_on": "2026-11-28",
+  "ends_on": "2026-12-02",
+  "check_in_at": "2026-11-28T22:00:00Z",
+  "check_out_at": "2026-12-02T18:00:00Z",
+  "arrival_opens_at": "2026-11-28T22:00:00Z",
+  "time_zone": "America/Phoenix",
+  "can_check_in": false,
+  "can_check_out": false,
+  "address": {
+   "line1": "100 Sample Road",
+   "line2": "",
+   "city": "Sedona",
+   "region": "AZ",
+   "postal_code": "86336",
+   "country_code": "US"
+  },
+  "arrival": {
+   "entry_instructions": "The keypad is beside the front door.",
+   "entry_code": "4821",
+   "wifi_name": "SampleHouse",
+   "wifi_password": "sample-wifi",
+   "checkout_instructions": "1. Put used towels in the hamper.\n2. Start the dishwasher.\n3. Take the trash to the bin outside.\n4. Lock the door."
+  },
+  "check_out_opens_at": "2026-11-30T00:00:00Z"
+ },
+ "sample-booking-3": {
+  "booking_id": "sample-booking-3",
+  "listing_id": "fixture-1",
+  "listing_title": "Saguaro House",
+  "role": "guest",
+  "phase": "completed",
+  "starts_on": "2026-10-02",
+  "ends_on": "2026-10-05",
+  "check_in_at": "2026-10-02T22:00:00Z",
+  "check_out_at": "2026-10-05T18:00:00Z",
+  "arrival_opens_at": "2026-11-28T22:00:00Z",
+  "time_zone": "America/Phoenix",
+  "can_check_in": false,
+  "can_check_out": false,
+  "address": {
+   "line1": "100 Sample Road",
+   "line2": "",
+   "city": "Sedona",
+   "region": "AZ",
+   "postal_code": "86336",
+   "country_code": "US"
+  }
+ },
+ "sample-booking-arrival": {
+  "booking_id": "sample-booking-arrival",
+  "listing_id": "fixture-1",
+  "listing_title": "Canyon casita",
+  "role": "guest",
+  "phase": "check_in_open",
+  "starts_on": "2026-12-01",
+  "ends_on": "2026-12-04",
+  "check_in_at": "2026-11-30T22:00:00Z",
+  "check_out_at": "2026-12-04T18:00:00Z",
+  "arrival_opens_at": "2026-11-28T22:00:00Z",
+  "time_zone": "America/Phoenix",
+  "can_check_in": true,
+  "can_check_out": false,
+  "address": {
+   "line1": "100 Sample Road",
+   "line2": "",
+   "city": "Sedona",
+   "region": "AZ",
+   "postal_code": "86336",
+   "country_code": "US"
+  },
+  "arrival": {
+   "entry_instructions": "The keypad is beside the front door.",
+   "entry_code": "4821",
+   "wifi_name": "SampleHouse",
+   "wifi_password": "sample-wifi",
+   "checkout_instructions": "Leave towels in the hamper and lock the door."
+  }
  }
 }

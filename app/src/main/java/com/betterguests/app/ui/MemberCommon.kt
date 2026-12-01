@@ -30,7 +30,7 @@ val tabBarClearance = 104.dp
 fun EmptyState(
     @DrawableRes art: Int,
     title: String,
-    message: String,
+    message: String? = null,
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: () -> Unit = {},
@@ -47,11 +47,13 @@ fun EmptyState(
                 .copy(letterSpacing = (-0.06).em, textAlign = TextAlign.Center),
             modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
         )
-        Text(
-            message,
-            style = type(16.sp, BG.colors.ink2, lineHeight = 24.sp).copy(textAlign = TextAlign.Center),
-            modifier = Modifier.widthIn(max = 340.dp),
-        )
+        if (message != null) {
+            Text(
+                message,
+                style = type(16.sp, BG.colors.ink2, lineHeight = 24.sp).copy(textAlign = TextAlign.Center),
+                modifier = Modifier.widthIn(max = 340.dp),
+            )
+        }
         if (actionLabel != null) {
             BGButton(
                 actionLabel,
@@ -62,13 +64,4 @@ fun EmptyState(
             )
         }
     }
-}
-
-@Composable
-fun StubNote(message: String, modifier: Modifier = Modifier) {
-    Text(
-        message,
-        style = type(13.sp, BG.colors.ink3).copy(textAlign = TextAlign.Center),
-        modifier = modifier.fillMaxWidth(),
-    )
 }

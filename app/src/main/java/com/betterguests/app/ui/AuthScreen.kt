@@ -71,10 +71,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val LOAD_TIMEOUT_MS = 10_000L
-private const val SLOW_LOAD_MESSAGE = "This is taking longer than usual. Check your connection."
+private const val SLOW_LOAD_MESSAGE = "Still loading. Check your connection."
 private const val INVALID_EMAIL = "Enter an email like name@example.com."
-private const val NAME_REQUIRED = "Add your first and last name so hosts know who is coming."
-private const val NAME_FAILED = "We could not save your name. Try again."
+private const val NAME_REQUIRED = "Add your first and last name."
+private const val NAME_FAILED = "Name not saved. Try again."
 
 private sealed interface Busy {
     data object Identify : Busy
@@ -285,7 +285,6 @@ private fun ChooseStep(form: AuthFormState, ready: Boolean) {
 
 @Composable
 private fun WelcomeStep(form: AuthFormState, remembered: RememberedUser, ready: Boolean) {
-    val name = remembered.firstName.ifEmpty { "back" }
     BGAvatar(
         remembered.firstName,
         size = BGAvatarSize.Lg,
@@ -293,10 +292,12 @@ private fun WelcomeStep(form: AuthFormState, remembered: RememberedUser, ready: 
             { RemotePhoto(url, Modifier.fillMaxSize()) }
         },
     )
-    Text(
-        "Welcome back, $name",
-        style = type(32.sp, weight = FontWeight.Medium, lineHeight = 34.sp).copy(letterSpacing = (-0.06).em),
-    )
+    if (remembered.firstName.isNotEmpty()) {
+        Text(
+            remembered.firstName,
+            style = type(32.sp, weight = FontWeight.Medium, lineHeight = 34.sp).copy(letterSpacing = (-0.06).em),
+        )
+    }
     Lead(remembered.masked)
     BGButton(
         "Log in",
@@ -334,9 +335,9 @@ private fun CodeStep(form: AuthFormState, verification: Verification) {
     val sentTo = maskEmail(verification.identifier)
     Text(
         buildAnnotatedString {
-            append("We sent a code to ")
+            append("Code sent to ")
             withStyle(SpanStyle(color = BG.colors.ink, fontWeight = FontWeight.Medium)) { append(sentTo) }
-            append(". It expires in $CODE_LIFETIME_MINUTES minutes.")
+            append(". Expires in $CODE_LIFETIME_MINUTES minutes.")
         },
         style = type(15.sp, BG.colors.ink2, lineHeight = 22.sp),
     )
@@ -366,7 +367,7 @@ private fun CodeStep(form: AuthFormState, verification: Verification) {
     }
     if (busy == Busy.Verify) {
         Text(
-            "Checking your code…",
+            "Checking code…",
             style = type(15.sp, BG.colors.ink2).copy(textAlign = TextAlign.Center),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -398,7 +399,6 @@ private fun NameStep(auth: AuthGateway, initialFirst: String, initialLast: Strin
         }
         Unit
     }
-    Lead("Your name shows on your booking request.")
     BGErrorToast(toast)
     BGTextField(
         value = firstName,

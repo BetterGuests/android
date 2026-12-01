@@ -1,0 +1,14 @@
+{
+ "unread_count": 1,
+ "notifications": [
+  {
+   "id": "n1",
+   "booking_id": "sample-booking-checkout",
+   "role": "guest",
+   "kind": "cashback_earned",
+   "title": "$37.50 cash back is on the way",
+   "body": "",
+   "created_at": "2026-12-01T00:00:00Z"
+  }
+ ]
+}

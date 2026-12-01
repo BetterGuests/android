@@ -57,7 +57,7 @@ import com.betterguests.ui.rememberBGErrorToast
 import java.io.IOException
 import kotlinx.coroutines.launch
 
-private const val NAME_REQUIRED = "Add your first and last name so hosts know who is coming."
+private const val NAME_REQUIRED = "Add your first and last name."
 private const val SAVE_FAILED = "We could not save your profile. Try again."
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -138,19 +138,11 @@ fun EditProfileSheet(
                         size = BGButtonSize.Sm,
                         leadingIcon = { BGIcon(BGGlyph.Camera, size = 18.dp) },
                     )
-                    StubNote("Changing your photo isn't in the app yet.")
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "My profile",
-                        style = type(24.sp, weight = FontWeight.SemiBold),
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(
-                        "Hosts and guests can see your profile, so they know who they're dealing with.",
-                        style = type(15.sp, BG.colors.ink2, lineHeight = 22.sp),
-                    )
-                }
+                Text(
+                    "Hosts and guests can see your profile.",
+                    style = type(15.sp, BG.colors.ink2, lineHeight = 22.sp),
+                )
                 FieldRow(BGGlyph.Profile) {
                     BGTextField(firstName, { firstName = it }, "First name", it, keyboardOptions = words)
                 }

@@ -44,7 +44,7 @@ private const val VERIFICATION_PATH = "/api/v1/verification/status"
 class ClerkSessionProvider(context: Context, baseUrl: String) : SessionProvider {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val api = ApiClient(baseUrl, ::bearerToken)
-    private val member = HttpMemberSource(api)
+    private val member = HttpMemberSource(api, RealtimeClient(baseUrl, ::bearerToken, scope))
     private val verifiedUserId = MutableStateFlow<String?>(null)
     private val remembered = RememberedUserStore(context)
 

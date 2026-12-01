@@ -102,7 +102,7 @@ fun BookingScreen(
             Load.Failed -> EmptyState(
                 R.drawable.empty_lantern,
                 "Booking didn't load",
-                "Check your connection and try again.",
+                "Check your connection.",
                 Modifier.fillMaxSize(),
                 actionLabel = "Try again",
                 onAction = model::refresh,
@@ -110,7 +110,7 @@ fun BookingScreen(
             is Load.Ready -> {
                 val page = state.value
                 if (page == null) {
-                    EmptyState(R.drawable.empty_compass, "Stay not found", "It may have been removed.", Modifier.fillMaxSize())
+                    EmptyState(R.drawable.empty_compass, "Stay not found", modifier = Modifier.fillMaxSize())
                 } else {
                     BookingForm(page, quotes, initialDates, initialParty, signedIn, onUnavailable)
                 }
@@ -173,7 +173,7 @@ private fun BookingForm(
     ) {
         Card {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                RemotePhoto(stay.cardPhotos.firstOrNull(), Modifier.size(88.dp).clip(RoundedCornerShape(16.dp)))
+                RemotePhoto(stay.cardPhotos.firstOrNull(), Modifier.size(88.dp).clip(RoundedCornerShape(BGRadius.chip)))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(stay.title, style = type(16.sp, weight = FontWeight.SemiBold))
                     Text(stay.location, style = type(13.sp, BG.colors.ink2))
@@ -220,18 +220,17 @@ private fun BookingForm(
                 PriceLine("Total USD", formatCents(price.totalCents), FontWeight.SemiBold)
                 if (price.cleaningFeeCents > 0) {
                     Text(
-                        "Send a photo of each chore from checkout day, within 24 hours of checkout, to get the " +
-                            "cleaning fee back. It counts unless your host rejects it. Your host keeps the share for " +
-                            "a chore with no photo or a rejected one.",
+                        "Send a photo of each chore within 24 hours of checkout to get the cleaning fee back. " +
+                            "Your host keeps the share for missing or rejected photos.",
                         style = type(13.sp, BG.colors.ink2, lineHeight = 19.sp),
                     )
                 }
             } else {
                 Text(
                     if (minimumNights > 1) {
-                        "Pick at least $minimumNights nights to see your total."
+                        "Minimum $minimumNights nights"
                     } else {
-                        "Pick your dates to see your total."
+                        "Add dates to see your total"
                     },
                     style = type(14.sp, BG.colors.ink2),
                 )
@@ -248,8 +247,8 @@ private fun BookingForm(
             Heading("Payment method")
             BGBanner(message = "Card payments are not in the app yet. Nothing is charged or held here.")
             Text(
-                "We hold the total when you book. You are charged only if your host approves. If they do not, " +
-                    "the hold is released.",
+                "The total is held when you book. Charged only if your host approves; " +
+                    "otherwise the hold is released.",
                 style = type(13.sp, BG.colors.ink2, lineHeight = 19.sp),
             )
             BGButton(
@@ -257,9 +256,9 @@ private fun BookingForm(
                 {
                     onUnavailable(
                         if (signedIn) {
-                            "Booking and payment are not connected yet. No request was sent."
+                            "Booking isn't in the app yet, so no request was sent."
                         } else {
-                            "Sign in is needed to book. No request was sent."
+                            "Sign in to book. No request was sent."
                         },
                     )
                 },
@@ -296,10 +295,7 @@ private fun BookingForm(
                         },
                         close,
                     )
-                    Text(
-                        if (start == null) "Add your travel dates for exact pricing" else dates.summary,
-                        style = type(14.sp, BG.colors.ink2),
-                    )
+                    if (start != null) Text(dates.summary, style = type(14.sp, BG.colors.ink2))
                     RangeCalendar(dates, choose, Modifier.weight(1f), booked, minimumNights)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         BGButton("Clear dates", { choose(DateSelection()) }, variant = BGButtonVariant.Ghost, size = BGButtonSize.Md)
@@ -313,8 +309,8 @@ private fun BookingForm(
                     SheetHeading("Guests", close)
                     GuestSteppers(party, { party = it }, maximumGuests, 1, stay.petsAllowed)
                     Text(
-                        "This place has a maximum of $maximumGuests guests, not including infants." +
-                            if (stay.petsAllowed) "" else " Pets aren't allowed.",
+                        "Max $maximumGuests guests, not counting infants." +
+                            if (stay.petsAllowed) "" else " No pets.",
                         style = type(13.sp, BG.colors.ink2),
                     )
                 }
@@ -326,7 +322,7 @@ private fun BookingForm(
 @Composable
 private fun Card(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().liftedCard(RoundedCornerShape(BGRadius.actionCard)).padding(16.dp),
+        Modifier.fillMaxWidth().liftedCard(RoundedCornerShape(BGRadius.card)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         content = content,
     )

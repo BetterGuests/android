@@ -3,6 +3,9 @@ package com.betterguests.app.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.betterguests.app.data.Booking
+import com.betterguests.app.data.BookingReviews
+import com.betterguests.app.data.CancellationOptions
+import com.betterguests.app.data.PendingReview
 import com.betterguests.app.data.Conversation
 import com.betterguests.app.data.GeoPoint
 import com.betterguests.app.data.BookingStatus
@@ -82,7 +85,7 @@ class LoadViewModel<T>(private val fetch: suspend () -> T) : ViewModel() {
     }
 }
 
-private suspend fun <T> optional(request: suspend () -> T?): T? = try {
+internal suspend fun <T> optional(request: suspend () -> T?): T? = try {
     request()
 } catch (_: IOException) {
     null
@@ -92,10 +95,12 @@ data class TripList(
     val bookings: List<Booking>,
     val covers: Map<String, String>,
     val points: Map<String, GeoPoint>,
+    val pendingReviews: List<PendingReview> = emptyList(),
 )
 
 suspend fun loadTrips(member: MemberSource, stays: StaysSource): TripList = coroutineScope {
     val listings = async { optional { stays.stays() }.orEmpty() }
+    val pending = async { optional { member.pendingReviews() }.orEmpty() }
     val bookings = member.bookings()
     val published = listings.await()
     val publishedIds = published.mapTo(mutableSetOf()) { it.id }
@@ -111,6 +116,7 @@ suspend fun loadTrips(member: MemberSource, stays: StaysSource): TripList = coro
         bookings,
         covers = known.mapNotNull { stay -> stay.cardPhotos.firstOrNull()?.let { stay.id to it } }.toMap(),
         points = known.mapNotNull { stay -> stay.point?.let { stay.id to it } }.toMap(),
+        pendingReviews = pending.await(),
     )
 }
 
@@ -138,13 +144,56 @@ suspend fun loadProfile(member: MemberSource, stays: StaysSource): ProfileData =
     )
 }
 
-data class TripDetail(val booking: Booking, val stay: TripStay?, val listing: Stay?)
+data class TripDetail(
+    val booking: Booking,
+    val stay: TripStay?,
+    val listing: Stay?,
+    val detailsFailed: Boolean = false,
+    val reviews: BookingReviews? = null,
+    val cancellation: CancellationOptions? = null,
+    val cancellationFailed: Boolean = false,
+    val maxBackCents: Long = 0,
+)
+
+private val offStatuses = setOf(BookingStatus.Declined, BookingStatus.Cancelled)
+private val unconfirmedStatuses = setOf(BookingStatus.Requested, BookingStatus.Pending)
+private val earningPhases = setOf("check_in_open", "checked_in")
 
 suspend fun loadTrip(member: MemberSource, stays: StaysSource, id: String): TripDetail? = coroutineScope {
     val booking = member.booking(id) ?: return@coroutineScope null
-    val stay = async { optional { member.tripStay(id) } }
+    if (booking.isHost) return@coroutineScope TripDetail(booking, null, null)
     val listing = async { optional { stays.stay(booking.listingId) } }
-    TripDetail(booking, stay.await(), listing.await())
+    val cancellation = async {
+        if (booking.status in unconfirmedStatuses) {
+            null
+        } else {
+            optional { member.cancellationOptions(id) }.let { it to (it == null) }
+        }
+    }
+    var stayFailed = false
+    val stay = if (booking.status in offStatuses) {
+        null
+    } else {
+        try {
+            member.tripStay(id)
+        } catch (_: IOException) {
+            stayFailed = booking.status !in unconfirmedStatuses
+            null
+        }
+    }
+    val reviews = if (stay?.phase == "completed") optional { member.bookingReviews(id) } else null
+    val cashBack = if (stay?.phase in earningPhases) optional { member.guestCashBack(id) } else null
+    val found = cancellation.await()
+    TripDetail(
+        booking = booking,
+        stay = stay,
+        listing = listing.await(),
+        detailsFailed = stayFailed,
+        reviews = reviews,
+        cancellation = found?.first,
+        cancellationFailed = found?.second == true,
+        maxBackCents = cashBack?.takeIf { it.canEarn || !it.verified }?.maxBackCents ?: 0,
+    )
 }
 
 data class Inbox(val conversations: List<Conversation>, val covers: Map<String, String>)

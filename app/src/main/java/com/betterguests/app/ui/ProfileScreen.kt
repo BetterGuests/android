@@ -46,6 +46,7 @@ import com.betterguests.app.data.Account
 import com.betterguests.app.data.HostListing
 import com.betterguests.app.data.ProfileEdit
 import com.betterguests.app.data.Review
+import com.betterguests.ui.BGRadius
 import com.betterguests.ui.BGVerifiedStamp
 import com.betterguests.ui.BG
 import com.betterguests.ui.BGAvatar
@@ -71,6 +72,7 @@ fun ProfileScreen(
     onUnavailable: (String) -> Unit,
     onFindStay: () -> Unit,
     onOpenStay: (String) -> Unit,
+    onOpenPage: (String) -> Unit,
     debugControls: @Composable () -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -95,7 +97,8 @@ fun ProfileScreen(
             Reviews(data)
             Listings(data, onOpenStay) { onUnavailable("Listing a place is not in the app yet.") }
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BGRow("Wishlists", sub = "Saving stays isn't in the app yet.", onClick = onFindStay)
+                BGRow("Wishlists", sub = "Not in the app yet", onClick = onFindStay)
+                AboutRows(onOpenPage)
                 BGButton("Sign out", onSignOut, variant = BGButtonVariant.Ghost, size = BGButtonSize.Md)
                 debugControls()
             }
@@ -162,8 +165,8 @@ private fun PassportCard(account: Account, figures: List<Figure>, modifier: Modi
     Row(
         modifier
             .fillMaxWidth()
-            .liftedCard(RoundedCornerShape(28.dp), 12.dp)
-            .padding(horizontal = 20.dp, vertical = 20.dp)
+            .liftedCard(RoundedCornerShape(BGRadius.card), 12.dp)
+            .padding(20.dp)
             .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -264,7 +267,7 @@ private fun Stamps(data: ProfileData?, onFindStay: () -> Unit) {
         SectionTitle("My travel stamps")
         if (trips.isEmpty()) {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Finish a trip to earn your first stamp.", style = type(15.sp, BG.colors.ink2))
+                Text("No stamps yet", style = type(15.sp, BG.colors.ink2))
                 BGButton("Find a stay", onFindStay, variant = BGButtonVariant.Secondary, size = BGButtonSize.Md)
             }
         } else {
@@ -284,7 +287,7 @@ private fun Reviews(data: ProfileData?) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionTitle("Reviews from hosts")
         if (list.reviews.isEmpty()) {
-            EmptyState(R.drawable.empty_guests, "No reviews yet", "Every review here comes from a verified stay.")
+            EmptyState(R.drawable.empty_guests, "No reviews yet")
         } else {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
@@ -299,7 +302,7 @@ private fun Reviews(data: ProfileData?) {
 @Composable
 private fun ReviewTile(review: Review) {
     Column(
-        Modifier.width(280.dp).liftedCard(RoundedCornerShape(22.dp)).padding(16.dp),
+        Modifier.width(280.dp).liftedCard(RoundedCornerShape(BGRadius.card)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -326,7 +329,6 @@ private fun Listings(data: ProfileData?, onOpenStay: (String) -> Unit, onList: (
             EmptyState(
                 R.drawable.empty_house,
                 "No listings yet",
-                "Places you list will show up here.",
                 actionLabel = "List your place",
                 onAction = onList,
             )
@@ -345,11 +347,11 @@ private fun Listings(data: ProfileData?, onOpenStay: (String) -> Unit, onList: (
                 Column(
                     Modifier
                         .width(200.dp)
-                        .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                        .clip(RoundedCornerShape(topStart = BGRadius.card, topEnd = BGRadius.card))
                         .clickable(enabled = opens, role = Role.Button) { onOpenStay(listing.id) },
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    RemotePhoto(cover, Modifier.size(200.dp, 190.dp).clip(RoundedCornerShape(20.dp)))
+                    RemotePhoto(cover, Modifier.size(200.dp, 190.dp).clip(RoundedCornerShape(BGRadius.card)))
                     Text(listing.title, style = type(15.sp, weight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(listing.city, style = type(13.sp, BG.colors.ink2), maxLines = 1)
                 }

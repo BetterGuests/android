@@ -1,15 +1,7 @@
-// COETMap — COET's map on Android: the ImmersiveMap look (tilted 3D city, extruded
-// buildings, hillshaded terrain) drawn by MapLibre Native from OpenStreetMap world tiles.
-// It reads the same style template and palette roles as the web library (shared/ is
-// packaged as assets). The library holds no colors: apps pass a COETMapPalette mapped from
-// their own design tokens. Camera values match web and iOS: bearing and pitch in radians.
-//
-// MapLibre Native 13.7.1 (stable) draws Web Mercator only, so Android has no globe view
-// and no 3D terrain mesh yet; the style's globe, sky and terrain keys are dropped here.
-
 package com.coet.map
 
 import android.content.Context
+import android.view.MotionEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,6 +24,8 @@ import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -52,8 +46,9 @@ import kotlin.math.roundToInt
 
 private const val DEG = 180.0 / PI
 private const val OVERLAY_PREFIX = "coet-overlay-"
+private const val FIT_SLACK = 0.00001
+private const val ORNAMENT_GAP_PX = 12
 
-/** One color per role (see shared/palette.roles.json). */
 data class COETMapPalette(
     val sky: Color,
     val horizon: Color,
@@ -85,7 +80,6 @@ data class COETMapPalette(
 internal fun Color.css(): String =
     "rgba(${(red * 255).roundToInt()}, ${(green * 255).roundToInt()}, ${(blue * 255).roundToInt()}, $alpha)"
 
-/** Where the camera looks: bearing clockwise from north, pitch from straight down, radians. */
 data class COETMapCamera(
     val latitude: Double,
     val longitude: Double,
@@ -111,34 +105,26 @@ data class COETMapCamera(
     }
 }
 
-/** A place a composable marker stands on (its bottom centre sits on the coordinate). */
-data class COETMapMarker(val id: String, val latitude: Double, val longitude: Double)
+data class COETMapMarker(
+    val id: String,
+    val latitude: Double,
+    val longitude: Double,
+    val centered: Boolean = false,
+)
 
-/**
- * Data drawn over the base map. Features carry their own paint in properties: `color`
- * (CSS color string), and for extrusions `height` / `base` in meters.
- */
 data class COETMapOverlay(
     val id: String,
     val type: Type,
     val geoJson: String = "",
     val opacity: Float = 0.9f,
-    /** [Type.Image] only: the picture, draped over the ground between [corners]. */
     val image: Bitmap? = null,
-    /** [Type.Image] only: (lat, lon) top-left, top-right, bottom-right, bottom-left. */
     val corners: List<Pair<Double, Double>> = emptyList(),
-    /** [Type.Image] only: draw under the roads or under the 3D buildings instead of on top. */
     val beneath: Beneath? = null,
 ) {
-    /**
-     * [Image] drapes a bitmap over the ground — the cheap way to paint a smooth, blurred
-     * data field (one texture, no per-feature geometry). Same as the web library's `image`.
-     */
     enum class Type { Extrusion, Fill, Line, Circle, Image }
     enum class Beneath { Roads, Buildings }
 }
 
-/** Moves the camera from code: the same commands as the web and iOS libraries. */
 class COETMapController {
     internal var map: MapLibreMap? = null
 
@@ -159,6 +145,21 @@ class COETMapController {
         )
     }
 
+    fun fit(points: List<Pair<Double, Double>>, padding: IntArray, maxZoom: Double, durationSeconds: Double = 1.2) {
+        val current = map ?: return
+        if (points.isEmpty()) return
+        val bounds = LatLngBounds.Builder()
+            .includes(points.map { LatLng(it.first, it.second) } + points.map { LatLng(it.first + FIT_SLACK, it.second + FIT_SLACK) })
+            .build()
+        val (left, top, right, bottom) = padding
+        val fitted = current.getCameraForLatLngBounds(bounds, intArrayOf(left, top, right, bottom)) ?: return
+        val capped = CameraPosition.Builder(fitted).zoom(minOf(fitted.zoom, maxZoom)).bearing(0.0).tilt(0.0).build()
+        current.animateCamera(CameraUpdateFactory.newCameraPosition(capped), (durationSeconds * 1000).toInt())
+    }
+
+    fun screenPoint(latitude: Double, longitude: Double): Pair<Float, Float>? =
+        map?.projection?.toScreenLocation(LatLng(latitude, longitude))?.let { it.x to it.y }
+
     fun cancelFlight() {
         map?.cancelTransitions()
     }
@@ -171,13 +172,11 @@ class COETMapController {
         currentCamera()?.let { fly(it.copy(bearing = 0.0), 0.5) }
     }
 
-    /** Between straight down and a tilted view (radians). */
     fun toggleTilt(tilted: Double = 1.0) {
         currentCamera()?.let { fly(it.copy(pitch = if (it.pitch > 0.1) 0.0 else tilted), 0.6) }
     }
 }
 
-/** Fills the shared style template with a palette (Android drops globe, sky and terrain). */
 fun buildCOETMapStyle(context: Context, palette: COETMapPalette): String {
     val template = context.assets.open("style.template.json").bufferedReader().use { it.readText() }
     val sources = JSONObject(context.assets.open("sources.json").bufferedReader().use { it.readText() })
@@ -197,13 +196,6 @@ fun buildCOETMapStyle(context: Context, palette: COETMapPalette): String {
     }.toString()
 }
 
-/**
- * The map. Gestures: drag to pan, pinch to zoom, twist to rotate, two-finger drag to tilt.
- *
- * @param camera where the camera starts
- * @param palette one color per role, from the app's tokens
- * @param marker draws one marker; its bottom centre stands on the marker's coordinate
- */
 @Composable
 fun COETMap(
     camera: COETMapCamera,
@@ -216,16 +208,22 @@ fun COETMap(
     maxZoom: Double = 20.0,
     maxPitch: Double = 1.3,
     onCameraChange: ((COETMapCamera) -> Unit)? = null,
+    textureMode: Boolean = false,
+    holdsGestures: Boolean = false,
+    ornamentInsetPx: Int = 0,
+    onReady: (() -> Unit)? = null,
+    onCameraIdle: (() -> Unit)? = null,
     marker: @Composable (COETMapMarker) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
-    var frame by remember { mutableIntStateOf(0) } // bumps on every camera move
+    var frame by remember { mutableIntStateOf(0) }
     val mapView = remember {
         MapLibre.getInstance(context)
-        MapView(context).also { it.onCreate(null) }
+        MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(textureMode))
+            .also { it.onCreate(null) }
     }
 
     DisposableEffect(lifecycle, mapView) {
@@ -256,12 +254,19 @@ fun COETMap(
                 frame++
                 onCameraChange?.invoke(COETMapCamera.from(m.cameraPosition))
             }
+            m.addOnCameraIdleListener { onCameraIdle?.invoke() }
             controller?.map = m
             map = m
+            onReady?.invoke()
         }
     }
 
-    // (Re)style when the palette changes, e.g. on a light/dark switch.
+    LaunchedEffect(map, ornamentInsetPx) {
+        val settings = map?.uiSettings ?: return@LaunchedEffect
+        settings.setLogoMargins(settings.logoMarginLeft, 0, 0, ornamentInsetPx + ORNAMENT_GAP_PX)
+        settings.setAttributionMargins(settings.attributionMarginLeft, 0, 0, ornamentInsetPx + ORNAMENT_GAP_PX)
+    }
+
     LaunchedEffect(map, palette) {
         val m = map ?: return@LaunchedEffect
         m.setStyle(Style.Builder().fromJson(buildCOETMapStyle(context, palette))) { s -> style = s }
@@ -322,10 +327,23 @@ fun COETMap(
     }
 
     Box(modifier) {
-        AndroidView(factory = { mapView }, modifier = Modifier.matchParentSize())
+        AndroidView(
+            factory = {
+                if (holdsGestures) {
+                    mapView.setOnTouchListener { view, event ->
+                        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                            view.parent?.requestDisallowInterceptTouchEvent(true)
+                        }
+                        false
+                    }
+                }
+                mapView
+            },
+            modifier = Modifier.matchParentSize(),
+        )
         val m = map
         if (m != null) {
-            @Suppress("UNUSED_EXPRESSION") frame // re-place markers on every camera move
+            @Suppress("UNUSED_EXPRESSION") frame
             for (mk in markers) {
                 val p = m.projection.toScreenLocation(LatLng(mk.latitude, mk.longitude))
                 Box(
@@ -334,7 +352,7 @@ fun COETMap(
                         layout(0, 0) {
                             placeable.place(
                                 (p.x - placeable.width / 2f).roundToInt(),
-                                (p.y - placeable.height).roundToInt(),
+                                (p.y - if (mk.centered) placeable.height / 2f else placeable.height.toFloat()).roundToInt(),
                             )
                         }
                     },

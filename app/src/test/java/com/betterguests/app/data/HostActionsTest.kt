@@ -75,7 +75,7 @@ class HostActionsTest {
         val sent = server.received()
         assertEquals("/api/v1/hosting/bookings/b1/decline", sent.path)
         assertEquals("Dates are taken", JSONObject(sent.body).getString("reason"))
-        assertEquals("Denied. Sam T. was told and your dates are free again.", outcome.notice)
+        assertEquals("Request from Sam T. denied.", outcome.notice)
     }
 
     @Test
@@ -110,7 +110,7 @@ class HostActionsTest {
         val outcome = refused(502, """{"error":"stripe exploded"}""", Verdict.Reject)
 
         assertEquals(
-            RequestOutcome.Refused("We could not update Sam T.’s request. Something broke on our side. Try again."),
+            RequestOutcome.Refused("We could not update Sam T.’s request. Something went wrong. Try again."),
             outcome,
         )
     }
@@ -122,7 +122,7 @@ class HostActionsTest {
         val outcome = answerRequest(offline, request, Verdict.Accept)
 
         assertEquals(
-            RequestOutcome.Refused("We could not update Sam T.’s request. You seem to be offline. Try again."),
+            RequestOutcome.Refused("We could not update Sam T.’s request. You are offline. Try again."),
             outcome,
         )
     }
@@ -209,7 +209,7 @@ class HostActionsTest {
     fun onlyAHeldCardCanBeApproved() {
         assertEquals(true, request.isApprovable)
         assertEquals(false, request.copy(paymentStatus = "pending").isApprovable)
-        assertEquals("We are still confirming the hold on their card.", request.copy(paymentStatus = "").hostRequestNote)
+        assertEquals("Confirming card hold.", request.copy(paymentStatus = "").hostRequestNote)
     }
 
     @Test
@@ -255,30 +255,5 @@ class HostActionsTest {
         assertEquals("Booking cancelled", label(BookingStatus.Cancelled))
         assertEquals("Confirmed", label(BookingStatus.Confirmed))
         assertEquals("Finished", label(BookingStatus.Completed))
-    }
-
-    @Test
-    fun theGuestsThreadIsFoundByItsBooking() = runBlocking {
-        server.reply(
-            200,
-            """{"conversations":[{"id":"c9","stay":{"booking_id":"other"}},
-                {"id":"c1","stay":{"booking_id":"b1"}}]}""",
-        )
-
-        assertEquals(ThreadLookup.Found("c1"), findThread(member, "b1"))
-    }
-
-    @Test
-    fun aBookingWithoutAThreadIsMissingRatherThanFailed() = runBlocking {
-        server.reply(200, """{"conversations":[]}""")
-
-        assertEquals(ThreadLookup.Missing, findThread(member, "b1"))
-    }
-
-    @Test
-    fun aThreadLookupThatCannotLoadFails() = runBlocking {
-        server.reply(500)
-
-        assertEquals(ThreadLookup.Failed, findThread(member, "b1"))
     }
 }

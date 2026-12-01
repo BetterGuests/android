@@ -66,8 +66,8 @@ private const val OVERVIEW = "overview"
 private const val PAYOUTS = "payouts"
 
 private val gutter = 16.dp
-private val railShape = RoundedCornerShape(22.dp)
-private val railPressShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+private val railShape = RoundedCornerShape(BGRadius.card)
+private val railPressShape = RoundedCornerShape(topStart = BGRadius.card, topEnd = BGRadius.card)
 private val monthHeading = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)
 private val weekdayName = DateTimeFormatter.ofPattern("EEE", Locale.US)
 private val spokenDate = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US)
@@ -104,27 +104,19 @@ fun HostingScreen(
                 Load.Loading -> HostingSkeleton(gutter)
                 Load.Failed -> EmptyState(
                     R.drawable.empty_lantern,
-                    "Hosting did not load",
-                    "Check your connection and try again.",
+                    "Hosting didn’t load",
+                    "Check your connection.",
                     actionLabel = "Try again",
                     onAction = model::refresh,
                 )
                 is Load.Ready -> if (tab == PAYOUTS) {
-                    EmptyState(
-                        R.drawable.empty_suitcase,
-                        "Payouts are not in the app yet",
-                        "See your earnings and set up payouts on the website.",
-                    )
+                    EmptyState(R.drawable.empty_suitcase, "Payouts are on the website")
                 } else {
                     val hosting = state.value
                     Rail(hosting, onOpenStay, onOpenListings, onUnavailable)
                     Requests(hosting.overview.requests, onOpenReservation, onOpenRequests)
                     if (hosting.overview.stays.isEmpty()) {
-                        EmptyState(
-                            R.drawable.empty_guests,
-                            "Nothing booked yet",
-                            "Publish a listing and bookings will show up here.",
-                        )
+                        EmptyState(R.drawable.empty_guests, "Nothing booked yet")
                     } else {
                         Week(hosting.overview, onOpenReservation)
                     }
@@ -234,7 +226,7 @@ private fun Requests(requests: List<Booking>, onOpen: (String) -> Unit, onAnswer
 
 @Composable
 private fun StayCard(booking: Booking, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(BGRadius.card)
     Column(
         modifier
             .liftedCard(shape)
@@ -345,7 +337,7 @@ fun HostListingsScreen(
             Load.Failed -> EmptyState(
                 R.drawable.empty_lantern,
                 "Listings did not load",
-                "Check your connection and try again.",
+                "Check your connection.",
                 actionLabel = "Try again",
                 onAction = model::refresh,
             )
@@ -366,11 +358,6 @@ fun HostListingsScreen(
                     }
                     CreateCard { onUnavailable("Creating a listing is not in the app yet.") }
                 }
-                Text(
-                    "Editing, calendars and importing listings are on the website for now.",
-                    style = type(13.sp, BG.colors.ink2),
-                    modifier = Modifier.padding(horizontal = gutter),
-                )
             }
         }
     }

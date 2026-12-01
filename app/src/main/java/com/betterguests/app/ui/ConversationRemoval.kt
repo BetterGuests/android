@@ -37,6 +37,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 private const val NOT_DELETED = "That conversation was not deleted. Try again."
+private const val NOT_PINNED = "That conversation was not pinned. Try again."
+private const val NOT_UNPINNED = "That conversation was not unpinned. Try again."
 private val menuShape = RoundedCornerShape(16.dp)
 
 data class ConversationTarget(val conversation: Conversation, val bounds: Rect)
@@ -46,6 +48,8 @@ class ConversationRemoval(
     private val model: LoadViewModel<Inbox>,
     private val scope: CoroutineScope,
     private val delete: suspend (String) -> Unit,
+    private val pin: suspend (String, Boolean) -> Unit,
+    private val onProblem: (String) -> Unit,
 ) {
     var menu by mutableStateOf<ConversationTarget?>(null)
     var pending by mutableStateOf<Conversation?>(null)
@@ -54,6 +58,30 @@ class ConversationRemoval(
         private set
     var error by mutableStateOf<String?>(null)
         private set
+
+    fun togglePin(conversation: Conversation) {
+        val next = !conversation.pinned
+        showPinned(conversation.id, next)
+        scope.launch {
+            val saved = model.request { pin(conversation.id, next) }.await()
+            if (saved) {
+                model.reload()
+            } else {
+                showPinned(conversation.id, !next)
+                onProblem(if (next) NOT_PINNED else NOT_UNPINNED)
+            }
+        }
+    }
+
+    private fun showPinned(conversationId: String, pinned: Boolean) {
+        model.update { inbox ->
+            inbox.copy(
+                conversations = inbox.conversations.map {
+                    if (it.id == conversationId) it.copy(pinned = pinned) else it
+                },
+            )
+        }
+    }
 
     fun ask(conversation: Conversation) {
         pending = conversation
@@ -106,14 +134,20 @@ class ConversationRemoval(
 fun rememberConversationRemoval(
     model: LoadViewModel<Inbox>,
     onDelete: suspend (String) -> Unit,
+    onPin: suspend (String, Boolean) -> Unit,
+    onProblem: (String) -> Unit,
 ): ConversationRemoval {
     val scope = rememberCoroutineScope()
     val delete by rememberUpdatedState(onDelete)
-    return remember(model, scope) { ConversationRemoval(model, scope) { delete(it) } }
+    val pin by rememberUpdatedState(onPin)
+    val problem by rememberUpdatedState(onProblem)
+    return remember(model, scope) {
+        ConversationRemoval(model, scope, { delete(it) }, { id, pinned -> pin(id, pinned) }) { problem(it) }
+    }
 }
 
 @Composable
-fun ConversationRemovalLayer(removal: ConversationRemoval, origin: Offset, onNotice: (String) -> Unit) {
+fun ConversationRemovalLayer(removal: ConversationRemoval, origin: Offset) {
     removal.menu?.let { target ->
         BackHandler { removal.menu = null }
         Box(
@@ -139,9 +173,9 @@ fun ConversationRemovalLayer(removal: ConversationRemoval, origin: Offset, onNot
                     .width(IntrinsicSize.Max)
                     .widthIn(min = 200.dp),
             ) {
-                MenuItem(BGGlyph.Pin, if (target.conversation.pinned) "Unpin" else "Pin to top", muted = true) {
+                MenuItem(BGGlyph.Pin, if (target.conversation.pinned) "Unpin" else "Pin to top") {
                     removal.menu = null
-                    onNotice("Pinning isn't in the app yet.")
+                    removal.togglePin(target.conversation)
                 }
                 val allowed = target.conversation.canDelete
                 MenuItem(
@@ -160,8 +194,8 @@ fun ConversationRemovalLayer(removal: ConversationRemoval, origin: Offset, onNot
     removal.pending?.let { conversation ->
         ConfirmRemoval(
             title = "Delete this conversation?",
-            message = "It will be removed from your messages. ${conversation.counterpartyName} keeps their copy. " +
-                "If either of you writes again, it comes back with only the new messages.",
+            message = "${conversation.counterpartyName} keeps their copy. " +
+                "A new message brings it back without the old ones.",
             busy = removal.busy,
             error = removal.error,
             onCancel = removal::cancel,

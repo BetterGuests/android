@@ -79,6 +79,9 @@ import kotlinx.coroutines.launch
 
 private val gutter = 20.dp
 private val titleHiddenAfter = 44.dp
+private val tileWidth = 140.dp
+private val tileHeight = 133.dp
+private val tileArt = 72.dp
 private const val ANY_CATEGORY = "Any"
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -143,7 +146,6 @@ fun FiltersSheet(
                         onChange(StayFilters())
                     },
                     variant = BGButtonVariant.Ghost,
-                    size = BGButtonSize.Md,
                 )
                 Spacer(Modifier.weight(1f))
                 BGButton("Show $count ${if (count == 1) "stay" else "stays"}", dismiss)
@@ -203,14 +205,14 @@ private fun AmenityTiles(filters: StayFilters, onChange: (StayFilters) -> Unit) 
             val selected = amenity in filters.amenities
             Column(
                 Modifier
-                    .width(112.dp)
+                    .width(tileWidth)
                     .toggleable(selected, role = Role.Checkbox) { onChange(filters.toggling(amenity)) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Box(
                     Modifier
-                        .size(112.dp, 104.dp)
+                        .size(tileWidth, tileHeight)
                         .clip(shape)
                         .background(if (selected) BG.colors.sunken else BG.colors.card)
                         .border(
@@ -220,7 +222,7 @@ private fun AmenityTiles(filters: StayFilters, onChange: (StayFilters) -> Unit) 
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(painterResource(amenity.art), contentDescription = null, modifier = Modifier.size(64.dp))
+                    Image(painterResource(amenity.art), contentDescription = null, modifier = Modifier.size(tileArt))
                 }
                 Text(amenity.label, style = type(14.sp, weight = FontWeight.Medium))
             }

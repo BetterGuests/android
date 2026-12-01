@@ -8,6 +8,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import org.json.JSONArray
 import org.json.JSONObject
 
 data class ConversationStay(val bookingId: String, val startsOn: String, val endsOn: String, val status: BookingStatus)
@@ -35,6 +36,8 @@ data class Reaction(val emoji: String, val role: String)
 
 data class Reply(val messageId: String, val senderRole: String, val body: String)
 
+enum class Delivery { Sending, Failed }
+
 data class ChatMessage(
     val id: String,
     val senderRole: String,
@@ -45,7 +48,12 @@ data class ChatMessage(
     val reactions: List<Reaction>,
     val automatic: Boolean,
     val isPrivate: Boolean,
-)
+    val details: String = "",
+    val delivery: Delivery? = null,
+    val removed: Boolean = false,
+) {
+    val shownText: String get() = details.ifEmpty { body }
+}
 
 data class MessagePage(val messages: List<ChatMessage>, val hasMore: Boolean)
 
@@ -86,16 +94,20 @@ fun parseConversation(json: JSONObject): Conversation {
 fun parseConversations(json: JSONObject): List<Conversation> =
     json.optJSONArray("conversations").objects().map(::parseConversation)
 
-private fun parseMessage(json: JSONObject) = ChatMessage(
+fun parseReactions(array: JSONArray?): List<Reaction> =
+    array.objects().map { Reaction(it.text("emoji"), it.text("role")) }
+
+fun parseMessage(json: JSONObject) = ChatMessage(
     id = json.text("id"),
     senderRole = json.text("sender_role"),
     body = json.text("body"),
     createdAt = json.text("created_at"),
     bookingId = json.text("booking_id"),
     replyTo = json.optJSONObject("reply_to")?.let { Reply(it.text("id"), it.text("sender_role"), it.text("body")) },
-    reactions = json.optJSONArray("reactions").objects().map { Reaction(it.text("emoji"), it.text("role")) },
+    reactions = parseReactions(json.optJSONArray("reactions")),
     automatic = json.optBoolean("automatic"),
     isPrivate = json.optBoolean("private"),
+    details = json.text("details"),
 )
 
 fun parseMessagePage(json: JSONObject): MessagePage =

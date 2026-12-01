@@ -153,24 +153,23 @@ private fun PriceField(title: String, value: Int, alignment: Alignment.Horizonta
     }
     val pill = RoundedCornerShape(BGRadius.pill)
 
-    Column(horizontalAlignment = alignment, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = type(15.sp, BG.colors.ink2, FontWeight.Medium))
-        BasicTextField(
-            value = text,
-            onValueChange = { typed ->
-                text = typed.filter(Char::isDigit).take(PRICE_LIMIT.toString().length)
-                text.toIntOrNull()?.let(onCommit)
-            },
-            textStyle = type(16.sp),
-            singleLine = true,
-            cursorBrush = SolidColor(BG.colors.ink),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-            modifier = Modifier
-                .widthIn(max = 150.dp)
-                .onFocusChanged { focused = it.isFocused }
-                .semantics { contentDescription = "$title nightly price" },
-            decorationBox = { field ->
+    BasicTextField(
+        value = text,
+        onValueChange = { typed ->
+            text = typed.filter(Char::isDigit).take(PRICE_LIMIT.toString().length)
+            text.toIntOrNull()?.let(onCommit)
+        },
+        textStyle = type(16.sp),
+        singleLine = true,
+        cursorBrush = SolidColor(BG.colors.ink),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+        modifier = Modifier
+            .widthIn(max = 150.dp)
+            .onFocusChanged { focused = it.isFocused },
+        decorationBox = { field ->
+            Column(horizontalAlignment = alignment, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(title, style = type(15.sp, BG.colors.ink2, FontWeight.Medium))
                 Row(
                     Modifier
                         .size(150.dp, 56.dp)
@@ -186,7 +185,7 @@ private fun PriceField(title: String, value: Int, alignment: Alignment.Horizonta
                     Text("$", style = type(16.sp))
                     field()
                 }
-            },
-        )
-    }
+            }
+        },
+    )
 }

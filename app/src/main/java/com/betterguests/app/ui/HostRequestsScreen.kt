@@ -40,7 +40,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -67,7 +66,7 @@ private const val LEAVING_SHIFT = 0.4f
 private const val LEAVING_TILT = 6f
 private const val LEAVING_ALPHA = 0.5f
 
-private val deckShape = RoundedCornerShape(BGRadius.actionCard)
+private val deckShape = RoundedCornerShape(BGRadius.card)
 
 @Composable
 fun HostRequestsScreen(
@@ -108,8 +107,8 @@ fun HostRequestsScreen(
             Load.Loading -> HostRequestsSkeleton()
             Load.Failed -> EmptyState(
                 R.drawable.empty_lantern,
-                "Booking requests did not load",
-                "Check your connection and try again.",
+                "Booking requests didn’t load",
+                "Check your connection.",
                 actionLabel = "Try again",
                 onAction = model::refresh,
             )
@@ -117,7 +116,7 @@ fun HostRequestsScreen(
                 val requests = state.value
                 Text(requestsLede(requests.size), style = type(15.sp, BG.colors.ink2, lineHeight = 22.sp))
                 if (decision.idLapsed) {
-                    IdLapsed { onUnavailable("Verifying your ID is on the website for now.") }
+                    IdLapsed { onUnavailable("Verify your ID on the website.") }
                 }
                 queueOrder(requests, decision.skipped).firstOrNull()?.let { request ->
                     key(request.id) {
@@ -348,11 +347,6 @@ private fun Choices(
             fullWidth = true,
         )
     }
-    Text(
-        "Swipe right to approve, left to deny.",
-        style = type(13.sp, BG.colors.ink2).copy(textAlign = TextAlign.Center),
-        modifier = Modifier.fillMaxWidth(),
-    )
     BGButton(
         "Details",
         onDetails,

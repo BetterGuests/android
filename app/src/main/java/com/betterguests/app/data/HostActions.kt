@@ -15,7 +15,6 @@ const val MAX_DECLINE_REASON = 500
 const val MAX_REVIEW_NOTE = 500
 const val VERIFICATION_REQUIRED = "verification_required"
 const val NOTE_REQUIRED = "Tell your guest why."
-const val MESSAGES_FAILED = "We could not open your messages. Try again."
 
 private const val COMMIT_SHARE = 0.35f
 private const val MAX_COMMIT_DISTANCE = 140f
@@ -44,9 +43,9 @@ val Booking.isApprovable: Boolean
 
 val Booking.hostRequestNote: String
     get() = if (isApprovable) {
-        "Answer within 12 hours, or by check-in if that is sooner. They are charged only if you approve."
+        "Answer within 12 hours, or by check-in if sooner. Charged only if you approve."
     } else {
-        "We are still confirming the hold on their card."
+        "Confirming card hold."
     }
 
 val Booking.hostStatusLabel: String
@@ -64,22 +63,6 @@ val Booking.hostStatusLabel: String
         BookingStatus.Completed -> "Finished"
     }
 
-sealed interface ThreadLookup {
-    data class Found(val conversationId: String) : ThreadLookup
-
-    data object Missing : ThreadLookup
-
-    data object Failed : ThreadLookup
-}
-
-suspend fun findThread(member: MemberSource, bookingId: String): ThreadLookup = try {
-    member.conversations().firstOrNull { it.stay?.bookingId == bookingId }
-        ?.let { ThreadLookup.Found(it.id) }
-        ?: ThreadLookup.Missing
-} catch (_: IOException) {
-    ThreadLookup.Failed
-}
-
 private fun asSentence(reason: String): String {
     val text = reason.replaceFirstChar { it.uppercase() }
     return if (text.isNotEmpty() && text.last() in ".!?") text else "$text."
@@ -88,8 +71,8 @@ private fun asSentence(reason: String): String {
 private fun refusalReason(failure: IOException): String {
     val refusal = failure as? ApiException
     return when {
-        refusal == null || refusal.status == ApiException.UNREACHABLE -> "You seem to be offline. Try again."
-        refusal.status >= HttpURLConnection.HTTP_INTERNAL_ERROR -> "Something broke on our side. Try again."
+        refusal == null || refusal.status == ApiException.UNREACHABLE -> "You are offline. Try again."
+        refusal.status >= HttpURLConnection.HTTP_INTERNAL_ERROR -> "Something went wrong. Try again."
         refusal.message.isNullOrEmpty() -> "That did not go through. Try again."
         else -> asSentence(refusal.message.orEmpty())
     }
@@ -119,7 +102,7 @@ suspend fun answerRequest(
         )
         Verdict.Reject -> RequestOutcome.Decided(
             member.declineBooking(request.id, reason),
-            "Denied. ${request.guestName} was told and your dates are free again.",
+            "Request from ${request.guestName} denied.",
         )
     }
 } catch (failure: IOException) {

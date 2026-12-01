@@ -32,9 +32,9 @@ import com.betterguests.ui.BGRadius
 import com.betterguests.ui.BGSkeleton
 
 private const val BAR_SHARE_OF_LINE = 0.66f
-private val panelShape = RoundedCornerShape(22.dp)
-private val actionShape = RoundedCornerShape(BGRadius.actionCard)
-private val smallPanelShape = RoundedCornerShape(18.dp)
+private val panelShape = RoundedCornerShape(BGRadius.card)
+private val actionShape = RoundedCornerShape(BGRadius.card)
+private val smallPanelShape = RoundedCornerShape(BGRadius.card)
 
 private fun Modifier.loading(label: String) = clearAndSetSemantics { contentDescription = label }
 
@@ -86,7 +86,7 @@ private fun SplitLine(label: Dp, value: Dp) {
 @Composable
 private fun PhotoRow(photo: Dp, content: @Composable ColumnScope.() -> Unit) {
     Row(
-        Modifier.fillMaxWidth().liftedCard(panelShape).padding(12.dp),
+        Modifier.fillMaxWidth().liftedCard(RoundedCornerShape(BGRadius.chip)).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -360,10 +360,10 @@ fun PriceSkeleton() {
 }
 
 @Composable
-fun StayDetailSkeleton(galleryHeight: Dp, sheetOverlap: Dp) {
+fun StayDetailSkeleton(galleryRatio: Float, sheetOverlap: Dp) {
     Column(Modifier.fillMaxSize().loading("Loading this stay")) {
         Column(Modifier.weight(1f).clip(RoundedCornerShape(0.dp))) {
-            BGSkeleton(Modifier.fillMaxWidth().height(galleryHeight), radius = 0.dp)
+            BGSkeleton(Modifier.fillMaxWidth().aspectRatio(galleryRatio), radius = 0.dp)
             val sheet = RoundedCornerShape(topStart = BGRadius.sheet, topEnd = BGRadius.sheet)
             Column(
                 Modifier
