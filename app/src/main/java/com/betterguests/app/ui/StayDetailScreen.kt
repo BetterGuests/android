@@ -640,7 +640,7 @@ private fun VerifiedHostPill() {
     Row(
         Modifier
             .height(30.dp)
-            .background(BG.colors.verifiedBg, CircleShape)
+            .background(BG.colors.bubbleSent.copy(alpha = 0.12f), CircleShape)
             .padding(start = 9.dp, end = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,

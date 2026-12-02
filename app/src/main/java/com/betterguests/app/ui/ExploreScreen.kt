@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -64,6 +65,8 @@ import com.betterguests.ui.BGStayTile
 
 private val heroInk = Color(0xFF1F1B16)
 private val barClearance = 104.dp
+private val pinnedBarHeight = 88.dp
+private val heroHeight = 520.dp
 
 @Composable
 fun ExploreScreen(
@@ -98,6 +101,18 @@ fun ExploreScreen(
         derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 }
     }
 
+    val density = LocalDensity.current
+    val pinnedBackdrop by remember(showsHero, statusBarHeight) {
+        derivedStateOf {
+            if (showsHero) {
+                val heroScrollLimit = with(density) { (heroHeight - pinnedBarHeight).toPx() } - statusBarHeight
+                list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > heroScrollLimit
+            } else {
+                true
+            }
+        }
+    }
+
     LazyColumn(
         Modifier.fillMaxSize().background(BG.colors.ground),
         state = list,
@@ -105,14 +120,13 @@ fun ExploreScreen(
         contentPadding = PaddingValues(bottom = barClearance + 16.dp),
     ) {
         if (criteria.isEmpty) {
-            item { Hero { SearchBar("Start your search", onSearch, filters.activeCount, openFilters, Modifier.statusBarsPadding().padding(16.dp)) } }
+            item { Hero() }
         } else {
             item {
                 Column(
-                    Modifier.statusBarsPadding().padding(16.dp),
+                    Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = pinnedBarHeight),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    SearchBar(summaryOf(criteria), onSearch, filters.activeCount, openFilters)
                     BGButton("Clear search", model::clearSearch, variant = BGButtonVariant.Ghost, size = BGButtonSize.Sm)
                 }
             }
@@ -167,6 +181,21 @@ fun ExploreScreen(
             item { TrustRow { guide = it } }
         }
     }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .wrapContentHeight(Alignment.Top)
+            .background(if (pinnedBackdrop) BG.colors.ground else Color.Transparent)
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+    ) {
+        SearchBar(
+            if (showsHero) "Start your search" else summaryOf(criteria),
+            onSearch,
+            filters.activeCount,
+            openFilters,
+        )
+    }
     StatusBarScrim(scrolledPastTop && !heroUnderStatusBar)
     if (heroUnderStatusBar) LightStatusBarIcons()
     if (showsResults && found.isNotEmpty()) {
@@ -197,8 +226,8 @@ private fun summaryOf(criteria: SearchCriteria): String {
 }
 
 @Composable
-private fun Hero(searchBar: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(520.dp)) {
+private fun Hero() {
+    Box(Modifier.fillMaxWidth().height(heroHeight)) {
         HeroMedia(Modifier.fillMaxSize())
         Box(
             Modifier.fillMaxSize().background(
@@ -209,7 +238,6 @@ private fun Hero(searchBar: @Composable () -> Unit) {
                 ),
             ),
         )
-        searchBar()
         Text(
             "Better guests\nGet rewarded here",
             style = type(38.sp, Color.White).copy(
