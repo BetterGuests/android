@@ -71,6 +71,7 @@ fun ProfileScreen(
     onSignOut: () -> Unit,
     onUnavailable: (String) -> Unit,
     onFindStay: () -> Unit,
+    onOpenWishlists: () -> Unit,
     onOpenStay: (String) -> Unit,
     onOpenPage: (String) -> Unit,
     debugControls: @Composable () -> Unit,
@@ -97,7 +98,7 @@ fun ProfileScreen(
             Reviews(data)
             Listings(data, onOpenStay) { onUnavailable("Listing a place is not in the app yet.") }
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BGRow("Wishlists", sub = "Not in the app yet", onClick = onFindStay)
+                BGRow("Wishlists", onClick = onOpenWishlists)
                 AboutRows(onOpenPage)
                 BGButton("Sign out", onSignOut, variant = BGButtonVariant.Ghost, size = BGButtonSize.Md)
                 debugControls()

@@ -36,6 +36,7 @@ private enum class Method(val isWrite: Boolean) {
     GET(false),
     POST(true),
     PUT(true),
+    PATCH(true),
     DELETE(true),
 }
 
@@ -52,6 +53,8 @@ class ApiClient(baseUrl: String, private val token: (suspend () -> String?)? = n
     suspend fun post(path: String, body: JSONObject? = null): JSONObject = write(Method.POST, path, body)
 
     suspend fun put(path: String, body: JSONObject? = null): JSONObject = write(Method.PUT, path, body)
+
+    suspend fun patch(path: String, body: JSONObject? = null): JSONObject = write(Method.PATCH, path, body)
 
     suspend fun delete(path: String) {
         send(Method.DELETE, path)
@@ -109,7 +112,7 @@ class ApiClient(baseUrl: String, private val token: (suspend () -> String?)? = n
             connection.readTimeout = if (method.isWrite) WRITE_TIMEOUT_MS else READ_TIMEOUT_MS
             connection.setRequestProperty("Accept", "application/json")
             if (bearer != null) connection.setRequestProperty("Authorization", "Bearer $bearer")
-            if (method == Method.POST || method == Method.PUT) connection.upload(body)
+            if (method == Method.POST || method == Method.PUT || method == Method.PATCH) connection.upload(body)
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             return HttpReply(status, stream?.bufferedReader()?.use { it.readText() }.orEmpty())

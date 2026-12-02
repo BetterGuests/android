@@ -70,7 +70,8 @@ fun ExploreScreen(
     model: ExploreViewModel,
     onOpenStay: (String) -> Unit,
     onSearch: () -> Unit,
-    onSave: () -> Unit,
+    savedIds: Set<String>,
+    onSave: (Stay) -> Unit,
     onMap: () -> Unit,
 ) {
     val load by model.stays.collectAsStateWithLifecycle()
@@ -143,7 +144,7 @@ fun ExploreScreen(
                     onSeeAll = { model.criteria.value = SearchCriteria(region = group.title) },
                 ) { itemWidth ->
                     items(group.stays, key = { it.id }) { stay ->
-                        StayTile(stay, Modifier.width(itemWidth), onOpenStay, onSave)
+                        StayTile(stay, Modifier.width(itemWidth), stay.id in savedIds, onOpenStay, onSave)
                     }
                 }
             }
@@ -158,7 +159,7 @@ fun ExploreScreen(
                         )
                     }
                 } else {
-                    items(found, key = { it.id }) { stay -> ResultCard(stay, onOpenStay, onSave) }
+                    items(found, key = { it.id }) { stay -> ResultCard(stay, stay.id in savedIds, onOpenStay, onSave) }
                 }
             }
         }
@@ -284,7 +285,7 @@ private fun SearchPill(label: String, onClick: () -> Unit, modifier: Modifier = 
 }
 
 @Composable
-private fun StayTile(stay: Stay, modifier: Modifier, onOpen: (String) -> Unit, onSave: () -> Unit) {
+private fun StayTile(stay: Stay, modifier: Modifier, saved: Boolean, onOpen: (String) -> Unit, onSave: (Stay) -> Unit) {
     BGStayTile(
         title = stay.title,
         onClick = { onOpen(stay.id) },
@@ -295,14 +296,15 @@ private fun StayTile(stay: Stay, modifier: Modifier, onOpen: (String) -> Unit, o
         reviewCount = stay.reviewCount,
         isNew = stay.isNew(),
         badge = stay.badge,
-        onFavoriteToggle = onSave,
+        isFavorite = saved,
+        onFavoriteToggle = { onSave(stay) },
         photoCount = minOf(stay.cardPhotos.size, 1),
         photo = { RemotePhoto(stay.cardPhotos.getOrNull(it), Modifier.fillMaxSize()) },
     )
 }
 
 @Composable
-private fun ResultCard(stay: Stay, onOpen: (String) -> Unit, onSave: () -> Unit) {
+private fun ResultCard(stay: Stay, saved: Boolean, onOpen: (String) -> Unit, onSave: (Stay) -> Unit) {
     BGListingCard(
         title = stay.title,
         onClick = { onOpen(stay.id) },
@@ -312,7 +314,8 @@ private fun ResultCard(stay: Stay, onOpen: (String) -> Unit, onSave: () -> Unit)
         reviewCount = stay.reviewCount,
         price = stay.nightly?.let(::formatMoney),
         badge = stay.badge,
-        onFavoriteToggle = onSave,
+        isFavorite = saved,
+        onFavoriteToggle = { onSave(stay) },
         photoCount = stay.cardPhotos.size,
         photo = { RemotePhoto(stay.cardPhotos.getOrNull(it), Modifier.fillMaxSize()) },
     )

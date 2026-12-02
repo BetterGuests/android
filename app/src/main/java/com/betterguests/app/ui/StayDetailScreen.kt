@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -108,7 +109,7 @@ private const val VISIBLE_RULES = 4
 private const val ABOUT_LINES = 4
 private const val CENTS_PER_DOLLAR = 100
 private const val GALLERY_RATIO = 4f / 3f
-private const val LISTING_LINK = "https://better-guests.com/stays/"
+internal const val LISTING_LINK = "https://better-guests.com/stays/"
 private val sheetOverlap = 32.dp
 private val galleryTintMargin = 80.dp
 private val mapHeight = 360.dp
@@ -123,6 +124,8 @@ fun StayDetailScreen(
     onOpenMap: () -> Unit,
     onOpenPage: (String) -> Unit,
     onUnavailable: (String) -> Unit,
+    saved: Boolean,
+    onSave: (Stay) -> Unit,
     onMessageHost: (() -> Unit)?,
     openingChat: Boolean,
 ) {
@@ -154,6 +157,8 @@ fun StayDetailScreen(
                         onOpenMap,
                         onOpenPage,
                         onUnavailable,
+                        saved,
+                        onSave,
                         onMessageHost,
                         openingChat,
                     )
@@ -177,6 +182,8 @@ private fun StayContent(
     onOpenMap: () -> Unit,
     onOpenPage: (String) -> Unit,
     onUnavailable: (String) -> Unit,
+    saved: Boolean,
+    onSave: (Stay) -> Unit,
     onMessageHost: (() -> Unit)?,
     openingChat: Boolean,
 ) {
@@ -230,7 +237,7 @@ private fun StayContent(
                                 .putExtra(Intent.EXTRA_TEXT, LISTING_LINK + stay.id)
                             context.startActivity(Intent.createChooser(send, "Share"))
                         })
-                        RoundAction(BGGlyph.Bookmark, "Save", { onUnavailable("Saving stays isn't in the app yet.") })
+                        RoundAction(BGGlyph.Bookmark, "Save", { onSave(stay) }, filled = saved)
                     }
                 }
                 val sheet = RoundedCornerShape(topStart = BGRadius.sheet, topEnd = BGRadius.sheet)
@@ -332,15 +339,24 @@ private fun StayMapPreview(stay: Stay, onExpand: () -> Unit) {
 }
 
 @Composable
-private fun RoundAction(glyph: BGGlyph, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun RoundAction(
+    glyph: BGGlyph,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    filled: Boolean = false,
+) {
     Box(
         modifier
             .size(48.dp)
             .clip(CircleShape)
-            .background(Color(0x991F1B16))
+            .background(if (filled) BG.colors.accent else Color(0x991F1B16))
             .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
+            .semantics {
+                contentDescription = label
+                if (filled) stateDescription = "Saved"
+            },
         contentAlignment = Alignment.Center,
     ) {
         BGIcon(glyph, color = Color.White)

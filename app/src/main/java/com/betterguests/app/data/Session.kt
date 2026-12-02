@@ -67,6 +67,8 @@ object SignedOutSessionProvider : SessionProvider {
 interface MemberSource {
     val realtime: Realtime get() = SilentRealtime
 
+    val wishlists: WishlistGateway get() = NoWishlists
+
     suspend fun bookings(): List<Booking>
 
     suspend fun booking(id: String): Booking?
@@ -140,6 +142,8 @@ class HttpMemberSource(
     private val api: ApiClient,
     override val realtime: Realtime = SilentRealtime,
 ) : MemberSource {
+    override val wishlists: WishlistGateway = HttpWishlistGateway(api)
+
     override suspend fun bookings(): List<Booking> = parseBookings(api.get("/api/v1/bookings"))
 
     override suspend fun booking(id: String): Booking? =

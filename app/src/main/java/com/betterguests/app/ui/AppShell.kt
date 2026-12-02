@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.betterguests.app.R
 import com.betterguests.app.data.MemberSource
+import com.betterguests.app.data.Stay
 import com.betterguests.app.data.Session
 import com.betterguests.app.data.SessionProvider
 import androidx.compose.animation.EnterTransition
@@ -32,6 +33,7 @@ import com.betterguests.app.data.AndroidPhotoFiles
 import com.betterguests.app.data.CheckoutEntry
 import com.betterguests.app.data.checkoutRoute
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +51,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.betterguests.app.DebugTools
 import com.betterguests.app.data.StaysSource
+import com.betterguests.app.data.WishlistState
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.betterguests.ui.BG
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -69,6 +73,8 @@ private const val RESERVATION_PREFIX = "reservation/"
 private const val REQUESTS_ROUTE = "hosting/requests"
 private const val GALLERY_ROUTE = "gallery"
 private const val AUTH_ROUTE = "auth"
+private const val WISHLISTS_ROUTE = "wishlists"
+private const val SAVED_ROUTE = "saved/{id}"
 
 @Composable
 fun AppShell(
@@ -92,8 +98,19 @@ fun AppShell(
     }
     val hostingState = hosting?.state?.collectAsStateWithLifecycle()?.value
     val hasListings = (hostingState as? Load.Ready)?.value?.overview?.listings?.isNotEmpty() == true
+    val wishlistStore = (session as? Session.SignedIn)?.let { member ->
+        viewModel(key = "wishlists-${member.account.id}") { WishlistsViewModel(member.member.wishlists) }.store
+    }
+    val noWishlists = remember { MutableStateFlow(WishlistState()) }
+    val wishlistState by (wishlistStore?.state ?: noWishlists).collectAsStateWithLifecycle()
+    val savedIds = remember(wishlistState) { wishlistState.items.flatMapTo(HashSet()) { it.stayIds } }
+    LaunchedEffect(wishlistStore) { wishlistStore?.load() }
+    val staysLoad by explore.stays.collectAsStateWithLifecycle()
+    val notices = remember { NoticeState() }
+    val scope = rememberCoroutineScope()
     val tabs = Tab.barFor(hasListings)
     val selected = when (route) {
+        WISHLISTS_ROUTE, SAVED_ROUTE -> Tab.Profile
         TRIP_ROUTE -> Tab.Trips
         LISTINGS_ROUTE, REQUESTS_ROUTE -> Tab.Hosting.takeIf { it in tabs }
         else -> tabs.firstOrNull { it.route == route }
@@ -108,6 +125,8 @@ fun AppShell(
     if (startAtSignIn) {
         LaunchedEffect(Unit) { signIn() }
     }
+    val saving = remember(wishlistStore) { WishlistSaving(wishlistStore, scope, notices, signIn) }
+    val saveStay = { stay: Stay -> saving.toggle(stay.id, stay.cardPhotos.firstOrNull()) }
     val findStay = { navigation.openTab(Tab.Explore) }
     val photoFiles = remember(context) { AndroidPhotoFiles(context.applicationContext) }
     val openPage = { slug: String -> navigation.navigate("web/$slug") }
@@ -137,7 +156,8 @@ fun AppShell(
                     explore,
                     onOpenStay = { navigation.navigate("stay/$it") },
                     onSearch = { navigation.navigate(SEARCH_ROUTE) },
-                    onSave = { notify("Saving stays isn't in the app yet.") },
+                    savedIds = savedIds,
+                    onSave = saveStay,
                     onMap = { navigation.navigate(MAP_ROUTE) },
                 )
             }
@@ -165,6 +185,8 @@ fun AppShell(
                     onOpenMap = { navigation.navigate("map/$id") },
                     onOpenPage = openPage,
                     onUnavailable = notify,
+                    saved = id in savedIds,
+                    onSave = saveStay,
                     onMessageHost = {
                         if (signedIn == null) signIn() else opener.aboutListing(id)
                     }.takeUnless { owned },
@@ -381,10 +403,42 @@ fun AppShell(
                         onSignOut = sessions::signOut,
                         onUnavailable = notify,
                         onFindStay = findStay,
+                        onOpenWishlists = { navigation.navigate(WISHLISTS_ROUTE) },
                         onOpenStay = { navigation.navigate("stay/$it") },
                         onOpenPage = openPage,
                         debugControls = controls,
                     )
+                }
+            }
+            composable(WISHLISTS_ROUTE) {
+                MembersOnly(session, SignInPrompt.Wishlists, signIn) {
+                    wishlistStore?.let { store ->
+                        WishlistsScreen(
+                            store,
+                            staysLoad,
+                            notices,
+                            onBack = { navigation.popBackStack() },
+                            onOpenList = { navigation.navigate("saved/$it") },
+                            onFindStay = findStay,
+                        )
+                    }
+                }
+            }
+            composable(SAVED_ROUTE) { destination ->
+                val id = destination.arguments?.getString("id").orEmpty()
+                MembersOnly(session, SignInPrompt.Wishlists, signIn) {
+                    wishlistStore?.let { store ->
+                        SavedWishlistScreen(
+                            store,
+                            id,
+                            staysLoad,
+                            onRetryStays = explore::refresh,
+                            notices = notices,
+                            onBack = { navigation.popBackStack() },
+                            onOpenStay = { navigation.navigate("stay/$it") },
+                            onFindStay = findStay,
+                        )
+                    }
                 }
             }
             sessions.auth?.let { auth ->
@@ -433,6 +487,12 @@ fun AppShell(
                 onReadReview = { notify(REVIEWS_STUB) },
             )
         }
+        WishlistLayer(
+            saving,
+            wishlistStore,
+            (staysLoad as? Load.Ready)?.value.orEmpty().coverPhotos(),
+            onViewWishlists = { navigation.navigate(WISHLISTS_ROUTE) { launchSingleTop = true } },
+        )
         if (selected != null) {
             BottomBar(
                 tabs,
@@ -473,6 +533,7 @@ private enum class SignInPrompt(@DrawableRes val art: Int, val title: String) {
     Messages(R.drawable.empty_guests, "Sign in to view your messages"),
     Hosting(R.drawable.empty_guests, "Sign in to manage your hosting"),
     Profile(R.drawable.empty_guests, "Sign in to view your profile"),
+    Wishlists(R.drawable.empty_oak_leaf, "Sign in to view your wishlists"),
 }
 
 @Composable

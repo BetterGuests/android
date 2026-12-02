@@ -234,6 +234,8 @@ private class FixtureMemberSource(private val context: Context) : MemberSource {
 
     override val realtime: Realtime = sample
 
+    override val wishlists = FixtureWishlists()
+
     override suspend fun conversations(): List<Conversation> =
         parseConversations(read("conversations.json")).filter { it.id !in removed }.map {
             it.copy(
