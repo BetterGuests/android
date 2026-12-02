@@ -80,11 +80,13 @@ fun HostingScreen(
     onOpenStay: (String) -> Unit,
     onUnavailable: (String) -> Unit,
     onOpenRequests: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val load by model.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(OVERVIEW) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        BGTopBar(Modifier.padding(horizontal = 16.dp), title = "Hosting", heading = true, onBack = onBack)
         Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             BGSegmented(
                 listOf(BGSegment(OVERVIEW, "Overview"), BGSegment(PAYOUTS, "Payouts")),

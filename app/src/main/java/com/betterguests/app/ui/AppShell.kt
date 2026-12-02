@@ -73,7 +73,7 @@ private const val RESERVATION_PREFIX = "reservation/"
 private const val REQUESTS_ROUTE = "hosting/requests"
 private const val GALLERY_ROUTE = "gallery"
 private const val AUTH_ROUTE = "auth"
-private const val WISHLISTS_ROUTE = "wishlists"
+private const val HOSTING_ROUTE = "hosting"
 private const val SAVED_ROUTE = "saved/{id}"
 
 @Composable
@@ -108,11 +108,11 @@ fun AppShell(
     val staysLoad by explore.stays.collectAsStateWithLifecycle()
     val notices = remember { NoticeState() }
     val scope = rememberCoroutineScope()
-    val tabs = Tab.barFor(hasListings)
+    val tabs = Tab.entries
     val selected = when (route) {
-        WISHLISTS_ROUTE, SAVED_ROUTE -> Tab.Profile
+        SAVED_ROUTE -> Tab.Wishlists
         TRIP_ROUTE -> Tab.Trips
-        LISTINGS_ROUTE, REQUESTS_ROUTE -> Tab.Hosting.takeIf { it in tabs }
+        HOSTING_ROUTE, LISTINGS_ROUTE, REQUESTS_ROUTE -> Tab.Profile
         else -> tabs.firstOrNull { it.route == route }
     }
     val signIn = {
@@ -324,7 +324,7 @@ fun AppShell(
                     )
                 }
             }
-            composable(Tab.Hosting.route) {
+            composable(HOSTING_ROUTE) {
                 MembersOnly(session, SignInPrompt.Hosting, signIn) {
                     hosting?.let { model ->
                         HostingScreen(
@@ -334,6 +334,7 @@ fun AppShell(
                             onOpenStay = { navigation.navigate("stay/$it") },
                             onUnavailable = notify,
                             onOpenRequests = { navigation.navigate(REQUESTS_ROUTE) },
+                            onBack = { navigation.popBackStack() },
                         )
                     }
                 }
@@ -403,21 +404,20 @@ fun AppShell(
                         onSignOut = sessions::signOut,
                         onUnavailable = notify,
                         onFindStay = findStay,
-                        onOpenWishlists = { navigation.navigate(WISHLISTS_ROUTE) },
+                        onOpenHosting = if (hasListings) ({ navigation.navigate(HOSTING_ROUTE) }) else null,
                         onOpenStay = { navigation.navigate("stay/$it") },
                         onOpenPage = openPage,
                         debugControls = controls,
                     )
                 }
             }
-            composable(WISHLISTS_ROUTE) {
+            composable(Tab.Wishlists.route) {
                 MembersOnly(session, SignInPrompt.Wishlists, signIn) {
                     wishlistStore?.let { store ->
                         WishlistsScreen(
                             store,
                             staysLoad,
                             notices,
-                            onBack = { navigation.popBackStack() },
                             onOpenList = { navigation.navigate("saved/$it") },
                             onFindStay = findStay,
                         )
@@ -491,7 +491,7 @@ fun AppShell(
             saving,
             wishlistStore,
             (staysLoad as? Load.Ready)?.value.orEmpty().coverPhotos(),
-            onViewWishlists = { navigation.navigate(WISHLISTS_ROUTE) { launchSingleTop = true } },
+            onViewWishlists = { navigation.openTab(Tab.Wishlists) },
         )
         if (selected != null) {
             BottomBar(

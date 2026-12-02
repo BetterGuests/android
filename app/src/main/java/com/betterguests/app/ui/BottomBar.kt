@@ -51,15 +51,10 @@ import dev.chrisbanes.haze.glass.hazeGlass
 
 enum class Tab(val route: String, val label: String, val glyph: BGGlyph) {
     Explore("explore", "Explore", BGGlyph.Search),
-    Hosting("hosting", "Hosting", BGGlyph.Key),
+    Wishlists("wishlists", "Wishlists", BGGlyph.Bookmark),
     Trips("trips", "Trips", BGGlyph.Calendar),
     Messages("messages", "Messages", BGGlyph.Chat),
     Profile("profile", "Profile", BGGlyph.Profile),
-    ;
-
-    companion object {
-        fun barFor(hosting: Boolean): List<Tab> = entries.filter { hosting || it != Hosting }
-    }
 }
 
 private const val SLIDE_MS = 260

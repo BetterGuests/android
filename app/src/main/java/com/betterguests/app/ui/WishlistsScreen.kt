@@ -52,7 +52,6 @@ fun WishlistsScreen(
     store: WishlistStore,
     stays: Load<List<Stay>>,
     notices: NoticeState,
-    onBack: () -> Unit,
     onOpenList: (String) -> Unit,
     onFindStay: () -> Unit,
 ) {
@@ -72,7 +71,7 @@ fun WishlistsScreen(
             .padding(top = 8.dp, bottom = tabBarClearance),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        BGTopBar(Modifier.padding(horizontal = gutter), title = "Wishlists", heading = true, onBack = onBack)
+        BGTopBar(Modifier.padding(horizontal = gutter), title = "Wishlists", heading = true)
         when {
             state.failed && !state.loaded -> EmptyState(
                 R.drawable.empty_lantern,
