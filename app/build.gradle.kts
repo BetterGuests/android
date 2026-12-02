@@ -28,7 +28,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
-        val apiBaseUrl = providers.gradleProperty("bgApiBaseUrl").getOrElse("")
+        val apiBaseUrl = providers.gradleProperty("bgApiBaseUrl").getOrElse("https://api.better-guests.com")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         val webBaseUrl = providers.gradleProperty("bgWebBaseUrl").getOrElse("https://better-guests.com")
         buildConfigField("String", "WEB_BASE_URL", "\"$webBaseUrl\"")
