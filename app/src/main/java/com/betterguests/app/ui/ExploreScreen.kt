@@ -320,6 +320,7 @@ private fun StayTile(stay: Stay, modifier: Modifier, saved: Boolean, onOpen: (St
         modifier = modifier,
         meta = stay.bedsLabel,
         price = stay.tilePrice,
+        discount = guestDiscountLabel(stay.id),
         rating = stay.rating,
         reviewCount = stay.reviewCount,
         isNew = stay.isNew(),
@@ -334,13 +335,15 @@ private fun StayTile(stay: Stay, modifier: Modifier, saved: Boolean, onOpen: (St
 @Composable
 private fun ResultCard(stay: Stay, saved: Boolean, onOpen: (String) -> Unit, onSave: (Stay) -> Unit) {
     BGListingCard(
+        raised = true,
         title = stay.title,
         onClick = { onOpen(stay.id) },
-        modifier = Modifier.padding(horizontal = 16.dp),
+        modifier = Modifier.padding(horizontal = 24.dp),
         meta = "${stay.location} · ${stay.bedsLabel}",
         rating = stay.rating,
         reviewCount = stay.reviewCount,
         price = stay.nightly?.let(::formatMoney),
+        discount = guestDiscountLabel(stay.id),
         badge = stay.badge,
         isFavorite = saved,
         onFavoriteToggle = { onSave(stay) },

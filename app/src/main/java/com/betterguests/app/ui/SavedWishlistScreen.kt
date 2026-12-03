@@ -203,6 +203,7 @@ private fun SavedStays(
                                     modifier = Modifier.weight(1f),
                                     meta = stay.bedsLabel,
                                     price = stay.tilePrice,
+                                    discount = guestDiscountLabel(stay.id),
                                     rating = stay.rating,
                                     reviewCount = stay.reviewCount,
                                     isNew = stay.isNew(),

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -91,6 +92,11 @@ fun AppShell(
     val wishlistState by (wishlistStore?.state ?: noWishlists).collectAsStateWithLifecycle()
     val savedIds = remember(wishlistState) { wishlistState.items.flatMapTo(HashSet()) { it.stayIds } }
     LaunchedEffect(wishlistStore) { wishlistStore?.load() }
+    val signedInMember = (session as? Session.SignedIn)?.member
+    var guestDiscounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    LaunchedEffect(signedInMember) {
+        guestDiscounts = signedInMember?.let { runCatching { it.listingDiscounts() }.getOrDefault(emptyMap()) }.orEmpty()
+    }
     val staysLoad by explore.stays.collectAsStateWithLifecycle()
     val notices = remember { NoticeState() }
     val scope = rememberCoroutineScope()
@@ -121,6 +127,7 @@ fun AppShell(
     }
 
     val backdrop = rememberHazeState()
+    CompositionLocalProvider(LocalGuestDiscounts provides guestDiscounts) {
     Box(Modifier.fillMaxSize()) {
         NavHost(
             navigation,
@@ -390,6 +397,7 @@ fun AppShell(
                 photoUrl = (session as? Session.SignedIn)?.account?.photoUrl,
             )
         }
+    }
     }
 }
 

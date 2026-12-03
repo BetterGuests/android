@@ -505,7 +505,7 @@ private fun Tray(
             LazyColumn(
                 Modifier.fillMaxWidth().nestedScroll(pull),
                 state = list,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = hidden + 160.dp),
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = hidden + 160.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 when {
@@ -545,6 +545,7 @@ private fun Tray(
 @Composable
 private fun MapResult(stay: Stay, onOpen: (String) -> Unit) {
     BGListingCard(
+        raised = true,
         title = stay.title,
         onClick = { onOpen(stay.id) },
         meta = "${stay.location} · ${stay.bedsLabel}",
@@ -552,6 +553,7 @@ private fun MapResult(stay: Stay, onOpen: (String) -> Unit) {
         reviewCount = stay.reviewCount,
         isNew = stay.isNew(),
         price = stay.nightly?.let(::formatMoney),
+        discount = guestDiscountLabel(stay.id),
         priceUnit = "night",
         badge = stay.badge,
         photoCount = stay.cardPhotos.size,

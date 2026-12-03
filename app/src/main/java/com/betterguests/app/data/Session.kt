@@ -71,6 +71,8 @@ interface MemberSource {
 
     val wishlists: WishlistGateway get() = NoWishlists
 
+    suspend fun listingDiscounts(): Map<String, Int> = emptyMap()
+
     suspend fun bookings(): List<Booking>
 
     suspend fun booking(id: String): Booking?
@@ -123,6 +125,9 @@ class HttpMemberSource(
     override val realtime: Realtime = SilentRealtime,
 ) : MemberSource {
     override val wishlists: WishlistGateway = HttpWishlistGateway(api)
+
+    override suspend fun listingDiscounts(): Map<String, Int> =
+        parseListingDiscounts(api.get("/api/v1/guest/listing-discounts"))
 
     override suspend fun bookings(): List<Booking> = parseBookings(api.get("/api/v1/bookings"))
 
