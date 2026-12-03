@@ -214,7 +214,8 @@ private fun BookingForm(
             if (quoting) {
                 PriceSkeleton()
             } else if (price != null) {
-                PriceLine(price.line, formatCents(price.stayCents))
+                PriceLine(price.line, formatCents(price.listedStayCents))
+                price.discount?.let { PriceLine(it.line, it.amount) }
                 if (price.cleaningFeeCents > 0) PriceLine("Cleaning fee", formatCents(price.cleaningFeeCents))
                 BGDivider()
                 PriceLine("Total USD", formatCents(price.totalCents), FontWeight.SemiBold)

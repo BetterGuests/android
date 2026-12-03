@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -26,12 +25,8 @@ import com.betterguests.ui.BG
 import com.betterguests.ui.BGButton
 import com.betterguests.ui.BGButtonSize
 import com.betterguests.ui.BGButtonVariant
-import com.betterguests.ui.BGCelebration
-import com.betterguests.ui.BGCelebrationLayer
-import com.betterguests.ui.BGCelebrationRequest
 import com.betterguests.ui.BGDivider
 import com.betterguests.ui.BGRadius
-import com.betterguests.ui.rememberBGCelebrationState
 
 val flowCardShape = RoundedCornerShape(BGRadius.card)
 
@@ -67,7 +62,7 @@ fun FlowLede(text: String) {
 }
 
 @Composable
-fun FlowRows(rows: List<Pair<String, String>>, earnedRow: Int? = null) {
+fun FlowRows(rows: List<Pair<String, String>>) {
     Column(Modifier.fillMaxWidth().restingPanel(flowCardShape).padding(horizontal = 16.dp, vertical = 4.dp)) {
         rows.forEachIndexed { index, (label, value) ->
             if (index > 0) BGDivider()
@@ -78,11 +73,7 @@ fun FlowRows(rows: List<Pair<String, String>>, earnedRow: Int? = null) {
                 Text(label, style = type(15.sp, BG.colors.ink2), modifier = Modifier.weight(1f))
                 Text(
                     value,
-                    style = type(
-                        15.sp,
-                        if (index == earnedRow) BG.colors.verifiedInk else BG.colors.ink,
-                        FontWeight.SemiBold,
-                    ).copy(textAlign = TextAlign.End),
+                    style = type(15.sp, BG.colors.ink, FontWeight.SemiBold).copy(textAlign = TextAlign.End),
                 )
             }
         }
@@ -97,11 +88,4 @@ fun FlowDock(label: String, onClick: () -> Unit, loading: Boolean = false) {
 @Composable
 fun FlowQuiet(label: String, onClick: () -> Unit, enabled: Boolean = true) {
     BGButton(label, onClick, variant = BGButtonVariant.Ghost, size = BGButtonSize.Sm, enabled = enabled)
-}
-
-@Composable
-fun FlowMoneyRain() {
-    val rain = rememberBGCelebrationState()
-    LaunchedEffect(rain) { rain.play(BGCelebrationRequest(BGCelebration.MoneyRain)) }
-    BGCelebrationLayer(rain)
 }

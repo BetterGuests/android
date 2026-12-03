@@ -17,7 +17,6 @@ private const val MAX_AMENITY_HIGHLIGHTS = 3
 private const val DEFAULT_SEARCH_DAYS = 730
 private const val PHOTOS_PER_GROUP = 3
 private const val MAX_STARS = 5
-private const val CAP_PERCENT = 25
 
 enum class ReviewCategory(val key: String, val label: String) {
     Value("value", "Value"),
@@ -158,23 +157,4 @@ fun photoRows(count: Int): List<List<Int>> {
         if (joins) previous?.add(index) else rows.add(mutableListOf(index))
     }
     return rows
-}
-
-data class MoneyBackOffer(val offeredCents: Long, val limitCents: Long) {
-    val capNote: String =
-        if (limitCents >= offeredCents) {
-            ""
-        } else {
-            "Bundles add up to ${formatCents(offeredCents)}. For this stay you can get ${formatCents(limitCents)} " +
-                "back, $CAP_PERCENT% of what you pay."
-        }
-}
-
-fun moneyBackOffer(offeredCents: Long, stayCents: Long, cleaningFeeCents: Long): MoneyBackOffer {
-    val limit = when {
-        cleaningFeeCents > 0 -> cleaningFeeCents
-        stayCents <= 0 -> offeredCents
-        else -> minOf(offeredCents, stayCents * CAP_PERCENT / 100)
-    }
-    return MoneyBackOffer(offeredCents, minOf(limit, offeredCents))
 }

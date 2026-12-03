@@ -71,6 +71,7 @@ private const val WEB_ROUTE = "web/{slug}"
 private const val LISTINGS_ROUTE = "hosting/listings"
 private const val RESERVATION_PREFIX = "reservation/"
 private const val REQUESTS_ROUTE = "hosting/requests"
+private const val DISCOUNTS_ROUTE = "hosting/discounts"
 private const val GALLERY_ROUTE = "gallery"
 private const val AUTH_ROUTE = "auth"
 private const val HOSTING_ROUTE = "hosting"
@@ -112,7 +113,7 @@ fun AppShell(
     val selected = when (route) {
         SAVED_ROUTE -> Tab.Wishlists
         TRIP_ROUTE -> Tab.Trips
-        HOSTING_ROUTE, LISTINGS_ROUTE, REQUESTS_ROUTE -> Tab.Profile
+        HOSTING_ROUTE, LISTINGS_ROUTE, REQUESTS_ROUTE, DISCOUNTS_ROUTE -> Tab.Profile
         else -> tabs.firstOrNull { it.route == route }
     }
     val signIn = {
@@ -178,12 +179,13 @@ fun AppShell(
                 val owned = (hostingState as? Load.Ready)?.value?.overview?.listings?.any { it.id == id } == true
                 StayDetailScreen(
                     viewModel { ListingViewModel(source, reads, id) },
-                    quotes = viewModel { QuoteViewModel(source, id) },
+                    quotes = viewModel(key = "quote-$id-${signedIn?.account?.id}") {
+                        QuoteViewModel(source, id, signedIn?.member)
+                    },
                     searchDates = explore.criteria.value.dates,
                     onBack = { navigation.popBackStack() },
                     onBook = { navigation.navigate("book/$id?from=${it.start}&until=${it.end}") },
                     onOpenMap = { navigation.navigate("map/$id") },
-                    onOpenPage = openPage,
                     onUnavailable = notify,
                     saved = id in savedIds,
                     onSave = saveStay,
@@ -226,9 +228,12 @@ fun AppShell(
             composable(BOOK_ROUTE) { destination ->
                 val id = destination.arguments?.getString("id").orEmpty()
                 val criteria = explore.criteria.value
+                val signedInMember = session as? Session.SignedIn
                 BookingScreen(
                     viewModel { LoadViewModel { loadBooking(source, id) } },
-                    quotes = viewModel { QuoteViewModel(source, id) },
+                    quotes = viewModel(key = "quote-$id-${signedInMember?.account?.id}") {
+                        QuoteViewModel(source, id, signedInMember?.member)
+                    },
                     initialDates = datesFrom(destination.arguments, criteria.dates),
                     initialParty = criteria.party,
                     signedIn = session is Session.SignedIn,
@@ -334,6 +339,7 @@ fun AppShell(
                             onOpenStay = { navigation.navigate("stay/$it") },
                             onUnavailable = notify,
                             onOpenRequests = { navigation.navigate(REQUESTS_ROUTE) },
+                            onOpenDiscounts = { navigation.navigate(DISCOUNTS_ROUTE) },
                             onBack = { navigation.popBackStack() },
                         )
                     }
@@ -361,6 +367,18 @@ fun AppShell(
                         messaging = messages.opening,
                         onMessage = messages.aboutBooking,
                         onUnavailable = notify,
+                    )
+                }
+            }
+            composable(DISCOUNTS_ROUTE) {
+                MembersOnly(session, SignInPrompt.Hosting, signIn) { member ->
+                    val tiers = viewModel(key = "discounts-${member.account.id}") {
+                        LoadViewModel { member.member.discountTiers() }
+                    }
+                    DiscountsScreen(
+                        tiers,
+                        onSave = { member.member.saveDiscountTiers(it).also { saved -> tiers.update { saved } } },
+                        onBack = { navigation.popBackStack() },
                     )
                 }
             }

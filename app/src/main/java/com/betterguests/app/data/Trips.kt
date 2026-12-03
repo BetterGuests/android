@@ -42,8 +42,15 @@ data class Booking(
     val guestName: String,
     val declineReason: String,
     val guestVerified: Boolean,
+    val discount: GuestDiscount? = null,
+    val stayBeforeDiscountCents: Long? = null,
+    val guestTier: String = "",
 ) {
-    val stayLine: String get() = stayLine(nightlyPriceCents, stayCents, nights)
+    val listedStayCents: Long get() = stayBeforeDiscountCents ?: stayCents
+
+    val stayLine: String get() = stayLine(nightlyPriceCents, listedStayCents, nights)
+
+    val hostTag: String? get() = if (isHost) hostGuestTag(guestTier, discount) else null
 }
 
 data class Address(val line1: String, val line2: String, val city: String, val region: String, val postalCode: String) {
@@ -101,6 +108,9 @@ private fun parseBookingJson(json: JSONObject) = Booking(
     guestName = json.text("guest_name").ifEmpty { "A guest" },
     declineReason = json.text("decline_reason"),
     guestVerified = json.optBoolean("guest_verified"),
+    discount = json.guestDiscount(),
+    stayBeforeDiscountCents = json.optionalCents("stay_before_discount_cents"),
+    guestTier = json.text("guest_tier"),
 )
 
 fun parseBooking(json: JSONObject): Booking = parseBookingJson(json)

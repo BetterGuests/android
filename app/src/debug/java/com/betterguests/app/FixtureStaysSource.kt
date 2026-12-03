@@ -20,6 +20,7 @@ import org.json.JSONObject
 
 private const val QUOTE_DELAY_MS = 600L
 private const val CENTS_PER_DOLLAR = 100
+private const val PERCENT = 100
 
 class FixtureStaysSource(private val context: Context) : StaysSource {
     override suspend fun stays(): List<Stay> = parseStays(read("listings.json"))
@@ -44,12 +45,18 @@ class FixtureStaysSource(private val context: Context) : StaysSource {
         }.toList()
         val stayCents = nights.sumOf { it.getLong("price_cents") }
         val cleaningCents = Math.round(stay.cleaningFee * CENTS_PER_DOLLAR)
+        val percent = dated.optInt("discount_percent")
+        val discountCents = stayCents * percent / PERCENT
         return parseQuote(
             JSONObject()
                 .put("nights", JSONArray(nights))
-                .put("stay_cents", stayCents)
+                .put("stay_before_discount_cents", stayCents)
+                .put("guest_tier", dated.optString("guest_tier"))
+                .put("discount_percent", percent)
+                .put("discount_cents", discountCents)
+                .put("stay_cents", stayCents - discountCents)
                 .put("cleaning_fee_cents", cleaningCents)
-                .put("total_cents", stayCents + cleaningCents)
+                .put("total_cents", stayCents - discountCents + cleaningCents)
                 .put("minimum_nights", arrival.optInt("minimum_nights", stay.minimumNights))
                 .put("currency", "USD"),
         )

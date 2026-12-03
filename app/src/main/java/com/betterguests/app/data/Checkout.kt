@@ -57,71 +57,30 @@ fun timeUntil(iso: String, now: Instant): String {
 enum class CheckoutStep(val stage: Int?) {
     Locked(null),
     Items(0),
-    Offer(1),
-    Coach(1),
-    Photos(1),
-    Leave(2),
-    Review(3),
-    Sent(null),
+    Leave(1),
+    Review(2),
     Done(null),
 }
 
-val CHECKOUT_STAGES = listOf("Checklist", "Photos", "Check out", "Review")
+val CHECKOUT_STAGES = listOf("Checklist", "Check out", "Review")
 
 suspend fun leaveStay(member: MemberSource, bookingId: String, phase: String): TripStay {
     if (phase == "check_in_open") member.checkIn(bookingId)
     return member.checkOut(bookingId)
 }
 
-fun openingStep(window: CheckoutWindow, photosSent: Int): CheckoutStep = when {
-    window == CheckoutWindow.NotYet -> CheckoutStep.Locked
-    window == CheckoutWindow.Done -> CheckoutStep.Review
-    photosSent > 0 -> CheckoutStep.Leave
+fun checkoutRoute(bookingId: String): String = "trip/$bookingId/checkout"
+
+fun openingStep(window: CheckoutWindow): CheckoutStep = when (window) {
+    CheckoutWindow.NotYet -> CheckoutStep.Locked
+    CheckoutWindow.Done -> CheckoutStep.Review
     else -> CheckoutStep.Items
 }
 
-enum class CheckoutEntry(val from: String?) {
-    Checkout(null),
-    Photos("photos"),
-    ;
-
-    companion object {
-        fun from(value: String?): CheckoutEntry = if (value == Photos.from) Photos else Checkout
-    }
-}
-
-fun checkoutRoute(bookingId: String, entry: CheckoutEntry = CheckoutEntry.Checkout): String =
-    "trip/$bookingId/checkout" + entry.from?.let { "?from=$it" }.orEmpty()
-
-private val tasksRoute = Regex("""trip/([^/?]+)/tasks""")
-
-fun currentRoute(route: String): String =
-    tasksRoute.matchEntire(route)?.let { checkoutRoute(it.groupValues[1], CheckoutEntry.Photos) } ?: route
-
-private val photoPhases = stayingPhases + leftPhases
-
-fun showsCashBackPhotos(stay: TripStay): Boolean = stay.phase in photoPhases
-
-fun photosStep(toSend: Int, canEarn: Boolean, verified: Boolean): CheckoutStep = when {
-    toSend == 0 -> CheckoutStep.Sent
-    !verified -> CheckoutStep.Offer
-    canEarn -> CheckoutStep.Coach
-    else -> CheckoutStep.Sent
-}
-
-fun stepAfterPhotos(entry: CheckoutEntry, window: CheckoutWindow): CheckoutStep = when {
-    entry == CheckoutEntry.Checkout || window == CheckoutWindow.Open -> CheckoutStep.Leave
-    window == CheckoutWindow.Done -> CheckoutStep.Review
-    else -> CheckoutStep.Sent
-}
-
-fun skippingPhotosLeaves(entry: CheckoutEntry, window: CheckoutWindow): Boolean =
-    entry == CheckoutEntry.Photos && window != CheckoutWindow.Open
-
 private val reviewSteps = setOf(CheckoutStep.Review, CheckoutStep.Done)
 
-fun resumedStep(saved: CheckoutStep?, window: CheckoutWindow, photosSent: Int): CheckoutStep {
-    val opening = openingStep(window, photosSent)
+fun resumedStep(saved: CheckoutStep?, window: CheckoutWindow): CheckoutStep {
+    val opening = openingStep(window)
     return when {
         saved == null || saved == CheckoutStep.Locked || window == CheckoutWindow.NotYet -> opening
         window == CheckoutWindow.Done && saved !in reviewSteps -> opening

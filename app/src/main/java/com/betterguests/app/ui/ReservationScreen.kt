@@ -198,6 +198,7 @@ private fun Guest(booking: Booking, member: MemberSource) {
                 style = type(22.sp, weight = FontWeight.SemiBold).copy(letterSpacing = (-0.02).em),
             )
             if (booking.guestVerified) VerifiedGuest()
+            GuestTierTag(booking)
             if (!isRequest) Text(booking.hostStatusLabel, style = type(13.sp, BG.colors.ink2))
             GuestRating(member, booking.id, booking.guestName)
         }
@@ -236,7 +237,8 @@ private fun Money(booking: Booking) {
         Modifier.fillMaxWidth().raisedPanel(panelShape).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        PriceLine(booking.stayLine, formatCents(booking.stayCents))
+        PriceLine(booking.stayLine, formatCents(booking.listedStayCents))
+        booking.discount?.let { PriceLine(it.line, it.amount) }
         if (booking.cleaningFeeCents > 0) {
             PriceLine(
                 "Cleaning fee, refunded for chore photos you do not reject",

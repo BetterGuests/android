@@ -10,6 +10,8 @@ data class Quote(
     val cleaningFeeCents: Long,
     val totalCents: Long,
     val minimumNights: Int,
+    val stayBeforeDiscountCents: Long = stayCents,
+    val discount: GuestDiscount? = null,
 )
 
 fun parseQuote(json: JSONObject): Quote = try {
@@ -20,6 +22,8 @@ fun parseQuote(json: JSONObject): Quote = try {
         cleaningFeeCents = json.getLong("cleaning_fee_cents"),
         totalCents = json.getLong("total_cents"),
         minimumNights = json.optInt("minimum_nights", 1),
+        stayBeforeDiscountCents = json.optionalCents("stay_before_discount_cents") ?: json.getLong("stay_cents"),
+        discount = json.guestDiscount(),
     )
 } catch (failure: JSONException) {
     throw IOException("The server sent an unreadable quote.", failure)
@@ -34,17 +38,31 @@ fun stayLine(nightlyCents: Long, stayCents: Long, nights: Int): String =
         nightsCount(nights)
     }
 
-data class StayPrice(val line: String, val stayCents: Long, val cleaningFeeCents: Long, val totalCents: Long)
+data class StayPrice(
+    val line: String,
+    val stayCents: Long,
+    val cleaningFeeCents: Long,
+    val totalCents: Long,
+    val discount: GuestDiscount? = null,
+    val listedStayCents: Long = stayCents,
+)
 
 fun quotedPrice(quote: Quote): StayPrice {
     val nights = quote.nightlyCents.size
     val first = quote.nightlyCents.firstOrNull() ?: 0L
     val line = if (quote.nightlyCents.all { it == first }) {
-        stayLine(first, quote.stayCents, nights)
+        stayLine(first, quote.stayBeforeDiscountCents, nights)
     } else {
         nightsCount(nights)
     }
-    return StayPrice(line, quote.stayCents, quote.cleaningFeeCents, quote.totalCents)
+    return StayPrice(
+        line,
+        quote.stayCents,
+        quote.cleaningFeeCents,
+        quote.totalCents,
+        quote.discount,
+        quote.stayBeforeDiscountCents,
+    )
 }
 
 fun estimatedPrice(nightlyCents: Long, nights: Int, cleaningFeeCents: Long): StayPrice {

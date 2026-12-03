@@ -1,5 +1,7 @@
 {
  "fixture-1": {
+  "discount_percent": 10,
+  "guest_tier": "great",
   "2026-12-12": {
    "price_cents": 45000
   },

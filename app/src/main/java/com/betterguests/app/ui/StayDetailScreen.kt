@@ -68,7 +68,6 @@ import com.betterguests.app.R
 import com.betterguests.app.data.AmenityHighlight
 import com.betterguests.app.data.BookedRange
 import com.betterguests.app.data.DateSelection
-import com.betterguests.app.data.MoneyBackOffer
 import com.betterguests.app.data.ReviewHighlight
 import com.betterguests.app.data.Stay
 import com.betterguests.app.data.amenityHighlights
@@ -79,7 +78,6 @@ import com.betterguests.app.data.formatCents
 import com.betterguests.app.data.formatClock
 import com.betterguests.app.data.formatMoney
 import com.betterguests.app.data.isRareFind
-import com.betterguests.app.data.moneyBackOffer
 import com.betterguests.app.data.nightsCount
 import com.betterguests.app.data.noReviews
 import com.betterguests.app.data.reviewHighlights
@@ -122,7 +120,6 @@ fun StayDetailScreen(
     onBack: () -> Unit,
     onBook: (DateSelection) -> Unit,
     onOpenMap: () -> Unit,
-    onOpenPage: (String) -> Unit,
     onUnavailable: (String) -> Unit,
     saved: Boolean,
     onSave: (Stay) -> Unit,
@@ -155,7 +152,6 @@ fun StayDetailScreen(
                         onBack,
                         onBook,
                         onOpenMap,
-                        onOpenPage,
                         onUnavailable,
                         saved,
                         onSave,
@@ -180,7 +176,6 @@ private fun StayContent(
     onBack: () -> Unit,
     onBook: (DateSelection) -> Unit,
     onOpenMap: () -> Unit,
-    onOpenPage: (String) -> Unit,
     onUnavailable: (String) -> Unit,
     saved: Boolean,
     onSave: (Stay) -> Unit,
@@ -215,9 +210,6 @@ private fun StayContent(
     val reviewsAnchor = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     val rareFind = extras.booked != null && isRareFind(booked, LocalDate.now())
-    val dated by quotes.quote.collectAsStateWithLifecycle()
-    val quoted = (dated?.takeIf { it.dates == dates }?.load as? Load.Ready)?.value
-    val offer = moneyBack(stay, quoted?.stayCents ?: estimatedStayCents(stay, dates.nights))
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
@@ -255,9 +247,6 @@ private fun StayContent(
                     BGDivider()
                     HostSummary(stay)
                     BGDivider()
-                    if (stay.cashBack?.isEmpty() != true) {
-                        MoneyBackCard(stay.cashBack, offer, stay.cleaningFee)
-                    }
                     HouseRules(stay)
                     BGDivider()
                     About(stay)
@@ -276,7 +265,7 @@ private fun StayContent(
                     BGDivider()
                     MeetHost(stay, onMessageHost, openingChat)
                     BGDivider()
-                    ThingsToKnow(stay, offer) { onOpenPage("task-policy") }
+                    ThingsToKnow(stay)
                 }
             }
             StatusBarScrim(pastGallery)
@@ -287,15 +276,6 @@ private fun StayContent(
     if (tourOpen) PhotoTourSheet(stay.title, stay.photos, { viewerIndex = it }, { tourOpen = false })
     viewerIndex?.let { PhotoViewer(stay.title, stay.photos, it) { viewerIndex = null } }
 }
-
-private fun estimatedStayCents(stay: Stay, nights: Int): Long =
-    Math.round((stay.nightly ?: 0.0) * CENTS_PER_DOLLAR) * nights
-
-private fun moneyBack(stay: Stay, stayCents: Long): MoneyBackOffer = moneyBackOffer(
-    offeredCents = stay.cashBack?.sumOf { Math.round(it.amount * CENTS_PER_DOLLAR) } ?: previewOfferedCents,
-    stayCents = stayCents,
-    cleaningFeeCents = Math.round(stay.cleaningFee * CENTS_PER_DOLLAR),
-)
 
 @Composable
 private fun RareFind() {
@@ -651,26 +631,11 @@ private fun VerifiedHostPill() {
 }
 
 @Composable
-private fun ThingsToKnow(stay: Stay, offer: MoneyBackOffer, onTaskPolicy: () -> Unit) {
+private fun ThingsToKnow(stay: Stay) {
     ListingSection("Things to know") {
         Text("Safety and access", style = type(15.sp, weight = FontWeight.SemiBold))
         ListingFact(BGGlyph.IdScan, "ID required for guests")
         safetyFacts(stay.amenities).forEach { ListingFact(BGGlyph.Check, it) }
-        if (stay.cashBack?.isEmpty() != true) {
-            val limit = if (stay.cleaningFee > 0) formatMoney(stay.cleaningFee) else formatCents(offer.limitCents)
-            val paidFee = stay.cleaningFee > 0
-            Text("Money back", style = type(15.sp, weight = FontWeight.SemiBold))
-            ListingFact(BGGlyph.Coin, if (paidFee) "Get your $limit cleaning fee back" else "Get up to $limit back")
-            ListingFact(BGGlyph.Check, if (paidFee) "Your host keeps the share for a missed chore" else "Optional, no penalty")
-            ListingFact(BGGlyph.Calendar, "Send photos within 24 hours of checkout")
-            BGButton(
-                "Task policy",
-                onTaskPolicy,
-                variant = BGButtonVariant.Link,
-                size = BGButtonSize.Md,
-                trailingIcon = { BGIcon(BGGlyph.ChevronRight, size = 16.dp) },
-            )
-        }
         Box(Modifier.height(8.dp))
     }
 }
@@ -725,6 +690,7 @@ private fun ReserveBar(
                             )
                         }
                         ListingNote("for ${nightsCount(nights)} · ${dates.summary}")
+                        quote?.discount?.let { ListingNote("${it.line} ${it.amount}") }
                     } else {
                         stay.nightly?.let {
                             val cleaning = if (stay.cleaningFee > 0) " + ${formatMoney(stay.cleaningFee)} cleaning" else ""

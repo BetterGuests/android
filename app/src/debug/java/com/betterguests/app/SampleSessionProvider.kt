@@ -8,6 +8,8 @@ import com.betterguests.app.data.PhotoDecision
 import com.betterguests.app.data.PhotoStatus
 import com.betterguests.app.data.ReviewSummary
 import com.betterguests.app.data.Conversation
+import com.betterguests.app.data.DiscountTier
+import com.betterguests.app.data.DiscountTiers
 import com.betterguests.app.data.HostCashBack
 import com.betterguests.app.data.HostListing
 import com.betterguests.app.data.parseHostCashBack
@@ -208,6 +210,23 @@ private class FixtureMemberSource(private val context: Context) : MemberSource {
         val updated = hostRequests().first { it.id == bookingId }.copy(status = status)
         answered[bookingId] = updated
         return updated
+    }
+
+    private var tiers = DiscountTiers(
+        listOf(
+            DiscountTier("new", "New guests", 0),
+            DiscountTier("good", "Good guests", 5),
+            DiscountTier("great", "Great guests", 10),
+            DiscountTier("top", "Top guests", 15),
+        ),
+    )
+
+    override suspend fun discountTiers(): DiscountTiers = tiers
+
+    override suspend fun saveDiscountTiers(tiers: DiscountTiers): DiscountTiers {
+        delay(SEND_DELAY_MS)
+        this.tiers = tiers
+        return tiers
     }
 
     override suspend fun hostCashBack(bookingId: String): HostCashBack? =

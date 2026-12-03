@@ -230,6 +230,7 @@ private fun SwipeRequest(
                     modifier = Modifier.semantics { heading() },
                 )
                 if (request.guestVerified) VerifiedGuest()
+                GuestTierTag(request)
                 GuestRating(member, request.id, request.guestName)
                 GuestReviewSummary(member, request.id)
                 Text(request.listingTitle, style = type(14.sp, BG.colors.ink2))

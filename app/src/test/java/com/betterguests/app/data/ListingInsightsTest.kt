@@ -105,13 +105,6 @@ class ListingInsightsTest {
     }
 
     @Test
-    fun moneyBackIsCappedAtAQuarterOfTheStayUnlessThereIsACleaningFee() {
-        assertEquals(10_000, moneyBackOffer(15_000, 40_000, 0).limitCents)
-        assertEquals(15_000, moneyBackOffer(15_000, 0, 0).limitCents)
-        assertEquals(8_000, moneyBackOffer(15_000, 40_000, 8_000).limitCents)
-    }
-
-    @Test
     fun amenityHighlightsStopAtThree() {
         assertEquals(
             listOf(AmenityHighlight.Parking, AmenityHighlight.Wifi, AmenityHighlight.Pool),

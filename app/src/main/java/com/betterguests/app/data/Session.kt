@@ -2,6 +2,7 @@ package com.betterguests.app.data
 
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
@@ -18,6 +19,8 @@ data class Account(
     val firstName: String,
     val lastName: String,
 )
+
+private const val DISCOUNT_TIERS_PATH = "/api/v1/hosting/discount-tiers"
 
 const val BIO_MAX = 240
 const val DETAIL_MAX = 80
@@ -136,6 +139,12 @@ interface MemberSource {
     suspend fun reviewPhoto(submissionId: String, decision: PhotoDecision, note: String)
 
     suspend fun reviewsAboutMe(): ReviewList
+
+    suspend fun quote(id: String, startsOn: LocalDate, endsOn: LocalDate): Quote? = null
+
+    suspend fun discountTiers(): DiscountTiers
+
+    suspend fun saveDiscountTiers(tiers: DiscountTiers): DiscountTiers
 }
 
 class HttpMemberSource(
@@ -272,6 +281,15 @@ class HttpMemberSource(
             JSONObject().put("decision", decision.key).put("note", note.trim()),
         )
     }
+
+    override suspend fun quote(id: String, startsOn: LocalDate, endsOn: LocalDate): Quote = parseQuote(
+        api.get("/api/v1/listings/${encodeSegment(id)}/quote?starts_on=$startsOn&ends_on=$endsOn"),
+    )
+
+    override suspend fun discountTiers(): DiscountTiers = parseDiscountTiers(api.get(DISCOUNT_TIERS_PATH))
+
+    override suspend fun saveDiscountTiers(tiers: DiscountTiers): DiscountTiers =
+        parseDiscountTiers(api.put(DISCOUNT_TIERS_PATH, tiers.body()))
 
     private fun hostBooking(id: String): String = "/api/v1/hosting/bookings/${encodeSegment(id)}"
 

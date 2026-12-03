@@ -333,7 +333,8 @@ private fun TripCard(
             Hairline()
             Spacer(Modifier.height(14.dp))
             if (model.steps.isEmpty()) MoneyLine("Dates", "${formatDay(booking.startsOn)} to ${formatDay(booking.endsOn)}")
-            MoneyLine(booking.stayLine, formatCents(booking.stayCents))
+            MoneyLine(booking.stayLine, formatCents(booking.listedStayCents))
+            booking.discount?.let { MoneyLine(it.line, it.amount) }
             if (booking.cleaningFeeCents > 0) {
                 MoneyLine("Cleaning fee, back with chore photos", formatCents(booking.cleaningFeeCents))
             }

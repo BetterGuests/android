@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.betterguests.app.data.Booking
 import com.betterguests.app.data.MemberSource
 import com.betterguests.app.data.Review
 import com.betterguests.app.data.ReviewList
@@ -60,6 +61,16 @@ private suspend fun <T> hiddenOnFailure(request: suspend () -> T): T? = try {
     request()
 } catch (_: IOException) {
     null
+}
+
+@Composable
+fun GuestTierTag(booking: Booking) {
+    val text = booking.hostTag ?: return
+    Text(
+        text,
+        style = type(13.sp, BG.colors.ink2, FontWeight.Medium),
+        modifier = Modifier.background(BG.colors.sunken, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
+    )
 }
 
 @Composable

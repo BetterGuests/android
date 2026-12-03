@@ -80,6 +80,7 @@ fun HostingScreen(
     onOpenStay: (String) -> Unit,
     onUnavailable: (String) -> Unit,
     onOpenRequests: () -> Unit,
+    onOpenDiscounts: () -> Unit,
     onBack: () -> Unit,
 ) {
     val load by model.state.collectAsStateWithLifecycle()
@@ -115,7 +116,7 @@ fun HostingScreen(
                     EmptyState(R.drawable.empty_suitcase, "Payouts are on the website")
                 } else {
                     val hosting = state.value
-                    Rail(hosting, onOpenStay, onOpenListings, onUnavailable)
+                    Rail(hosting, onOpenStay, onOpenListings, onOpenDiscounts, onUnavailable)
                     Requests(hosting.overview.requests, onOpenReservation, onOpenRequests)
                     if (hosting.overview.stays.isEmpty()) {
                         EmptyState(R.drawable.empty_guests, "Nothing booked yet")
@@ -133,6 +134,7 @@ private fun Rail(
     hosting: Hosting,
     onOpenStay: (String) -> Unit,
     onOpenListings: () -> Unit,
+    onOpenDiscounts: () -> Unit,
     onUnavailable: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -167,13 +169,10 @@ private fun Rail(
                 }
             }
         }
-        BGButton(
-            "Manage listings",
-            onOpenListings,
-            Modifier.padding(horizontal = 12.dp),
-            variant = BGButtonVariant.Link,
-            size = BGButtonSize.Sm,
-        )
+        Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BGButton("Manage listings", onOpenListings, variant = BGButtonVariant.Link, size = BGButtonSize.Sm)
+            BGButton("Guest discounts", onOpenDiscounts, variant = BGButtonVariant.Link, size = BGButtonSize.Sm)
+        }
     }
 }
 

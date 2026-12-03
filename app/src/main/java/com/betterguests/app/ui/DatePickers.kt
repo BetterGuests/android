@@ -214,7 +214,7 @@ private fun StepperRow(
 }
 
 @Composable
-private fun RoundStep(symbol: String, label: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun RoundStep(symbol: String, label: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .size(44.dp)

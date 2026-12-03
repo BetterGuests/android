@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import com.betterguests.app.data.ListingReads
 import com.betterguests.app.data.SessionProvider
 import com.betterguests.app.data.StaysSource
-import com.betterguests.app.data.currentRoute
 
 object DebugTools {
     val gallery: (@Composable () -> Unit)? = { ComponentGallery() }
@@ -25,7 +24,7 @@ object DebugTools {
     fun startRoute(intent: Intent, sessions: SessionProvider): String? {
         val route = intent.getStringExtra(ROUTE) ?: return null
         (sessions as? SampleSessionProvider)?.signIn()
-        return currentRoute(route)
+        return route
     }
 
     private const val AUTH_PREVIEW = "authPreview"

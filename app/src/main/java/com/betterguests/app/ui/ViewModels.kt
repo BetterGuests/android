@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.betterguests.app.data.DateSelection
 import com.betterguests.app.data.GuestCounts
+import com.betterguests.app.data.MemberSource
 import com.betterguests.app.data.Quote
 import com.betterguests.app.data.SearchWhen
 import com.betterguests.app.data.Stay
@@ -76,7 +77,11 @@ class ExploreViewModel(private val source: StaysSource) : ViewModel() {
 
 data class DatedQuote(val dates: DateSelection, val load: Load<Quote>)
 
-class QuoteViewModel(private val source: StaysSource, private val id: String) : ViewModel() {
+class QuoteViewModel(
+    private val source: StaysSource,
+    private val id: String,
+    private val member: MemberSource? = null,
+) : ViewModel() {
     private val mutableQuote = MutableStateFlow<DatedQuote?>(null)
     val quote: StateFlow<DatedQuote?> = mutableQuote
     private var request: Job? = null
@@ -94,7 +99,7 @@ class QuoteViewModel(private val source: StaysSource, private val id: String) : 
         mutableQuote.value = DatedQuote(dates, Load.Loading)
         request = viewModelScope.launch {
             val load = try {
-                Load.Ready(source.quote(id, start, end))
+                Load.Ready(member?.quote(id, start, end) ?: source.quote(id, start, end))
             } catch (_: IOException) {
                 Load.Failed
             }
