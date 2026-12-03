@@ -44,7 +44,6 @@ class FixtureStaysSource(private val context: Context) : StaysSource {
             JSONObject().put("date", night.toString()).put("price_cents", cents)
         }.toList()
         val stayCents = nights.sumOf { it.getLong("price_cents") }
-        val cleaningCents = Math.round(stay.cleaningFee * CENTS_PER_DOLLAR)
         val percent = dated.optInt("discount_percent")
         val discountCents = stayCents * percent / PERCENT
         return parseQuote(
@@ -55,8 +54,7 @@ class FixtureStaysSource(private val context: Context) : StaysSource {
                 .put("discount_percent", percent)
                 .put("discount_cents", discountCents)
                 .put("stay_cents", stayCents - discountCents)
-                .put("cleaning_fee_cents", cleaningCents)
-                .put("total_cents", stayCents - discountCents + cleaningCents)
+                .put("total_cents", stayCents - discountCents)
                 .put("minimum_nights", arrival.optInt("minimum_nights", stay.minimumNights))
                 .put("currency", "USD"),
         )

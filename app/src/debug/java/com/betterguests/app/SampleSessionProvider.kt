@@ -4,15 +4,11 @@ import android.content.Context
 import com.betterguests.app.data.Account
 import com.betterguests.app.data.Booking
 import com.betterguests.app.data.BookingStatus
-import com.betterguests.app.data.PhotoDecision
-import com.betterguests.app.data.PhotoStatus
 import com.betterguests.app.data.ReviewSummary
 import com.betterguests.app.data.Conversation
 import com.betterguests.app.data.DiscountTier
 import com.betterguests.app.data.DiscountTiers
-import com.betterguests.app.data.HostCashBack
 import com.betterguests.app.data.HostListing
-import com.betterguests.app.data.parseHostCashBack
 import com.betterguests.app.data.parseHostListings
 import com.betterguests.app.data.MemberSource
 import com.betterguests.app.data.MessagePage
@@ -22,6 +18,7 @@ import com.betterguests.app.data.parseReviewList
 import com.betterguests.app.data.Session
 import com.betterguests.app.data.SessionProvider
 import com.betterguests.app.data.TripStay
+import com.betterguests.app.data.parseBooking
 import com.betterguests.app.data.parseBookings
 import com.betterguests.app.data.parseConversations
 import com.betterguests.app.data.parseMessagePage
@@ -33,13 +30,9 @@ import kotlinx.coroutines.withContext
 import com.betterguests.app.data.ApiException
 import com.betterguests.app.data.BookingReviews
 import com.betterguests.app.data.CancellationOptions
-import com.betterguests.app.data.GuestCashBack
 import com.betterguests.app.data.PendingReview
-import com.betterguests.app.data.TripNotification
 import com.betterguests.app.data.parseBookingReviews
 import com.betterguests.app.data.parseCancellationOptions
-import com.betterguests.app.data.parseGuestCashBack
-import com.betterguests.app.data.parseNotifications
 import com.betterguests.app.data.parsePendingReviews
 import com.betterguests.app.data.ChatMessage
 import com.betterguests.app.data.OutgoingMessage
@@ -48,12 +41,12 @@ import com.betterguests.app.data.Realtime
 import com.betterguests.app.data.pendingMessage
 import com.betterguests.app.data.toggledReactions
 import java.time.Instant
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 
 private const val SEND_DELAY_MS = 500L
-private const val UPLOAD_DELAY_MS = 1_500L
-private const val FLAKY_TASK = "take_out_trash"
 private const val CELEBRATION_AFTER_MS = 12_000L
 private const val PHONE_DIGITS = 10
 private const val HELD_STATUS = 422
@@ -101,33 +94,49 @@ class SampleSessionProvider(context: Context) : SessionProvider {
 }
 
 private class FixtureMemberSource(private val context: Context) : MemberSource {
-    private val cancelled = mutableMapOf<String, Long>()
+    private val cancelled = mutableSetOf<String>()
     private val left = mutableSetOf<String>()
     private val arrived = mutableSetOf<String>()
-    private val photos = mutableMapOf<String, Set<String>>()
-    private var dropsNextFlakyUpload = true
-    private val seenNews = mutableSetOf<String>()
 
-    override suspend fun bookings(): List<Booking> = parseBookings(read("bookings.json")).map {
+    private val requested = mutableListOf<Booking>()
+
+    override suspend fun bookings(): List<Booking> = (parseBookings(read("bookings.json")) + requested).map {
         if (it.id in cancelled) it.copy(status = BookingStatus.Cancelled) else it
+    }
+
+    override suspend fun requestBooking(
+        listingId: String,
+        startsOn: LocalDate,
+        endsOn: LocalDate,
+        totalCents: Long?,
+    ): Booking {
+        delay(SEND_DELAY_MS)
+        val nights = ChronoUnit.DAYS.between(startsOn, endsOn).toInt()
+        val total = totalCents ?: 0L
+        val booking = parseBooking(
+            JSONObject()
+                .put("id", "sample-request-${requested.size + 1}")
+                .put("listing_id", listingId)
+                .put("status", "requested")
+                .put("role", "guest")
+                .put("starts_on", startsOn.toString())
+                .put("ends_on", endsOn.toString())
+                .put("nights", nights)
+                .put("nightly_price_cents", if (nights > 0) total / nights else 0L)
+                .put("stay_cents", total)
+                .put("total_cents", total)
+                .put("listing_title", "Sample stay")
+                .put("host_name", "Jordan")
+                .put("guest_name", "Maya Sample"),
+        )
+        requested += booking
+        return booking
     }
 
     override suspend fun checkIn(bookingId: String): TripStay {
         delay(SEND_DELAY_MS)
         arrived += bookingId
         return requireNotNull(tripStay(bookingId))
-    }
-
-    override suspend fun submitTaskPhoto(bookingId: String, taskKey: String, photo: ByteArray) {
-        delay(UPLOAD_DELAY_MS)
-        if (taskKey == FLAKY_TASK && dropsNextFlakyUpload) {
-            dropsNextFlakyUpload = false
-            throw ApiException(
-                ApiException.UNREACHABLE,
-                "The upload did not finish. Check your connection and try again.",
-            )
-        }
-        photos[bookingId] = photos[bookingId].orEmpty() + taskKey
     }
 
     override suspend fun checkOut(bookingId: String): TripStay {
@@ -139,46 +148,27 @@ private class FixtureMemberSource(private val context: Context) : MemberSource {
 
     override suspend fun cancelRequest(bookingId: String): Booking {
         delay(SEND_DELAY_MS)
-        cancelled[bookingId] = 0
+        cancelled += bookingId
         return requireNotNull(booking(bookingId))
     }
 
     override suspend fun cancellationOptions(bookingId: String): CancellationOptions {
         val found = read("cancellations.json").optJSONObject(bookingId) ?: JSONObject()
-        val refund = cancelled[bookingId] ?: return parseCancellationOptions(found)
-        val ended = JSONObject()
-            .put("cancelled_by", "guest")
-            .put("refund_cents", refund)
-            .put("refund_status", "pending")
+        if (bookingId !in cancelled) return parseCancellationOptions(found)
+        val ended = JSONObject().put("cancelled_by", "guest")
         return parseCancellationOptions(JSONObject().put("role", "guest").put("cancellation", ended))
     }
 
-    override suspend fun cancelStay(bookingId: String, refundCents: Long): CancellationOptions {
+    override suspend fun cancelStay(bookingId: String): CancellationOptions {
         delay(SEND_DELAY_MS)
-        cancelled[bookingId] = refundCents
+        cancelled += bookingId
         return cancellationOptions(bookingId)
-    }
-
-    override suspend fun guestCashBack(bookingId: String): GuestCashBack? {
-        val found = read("guest_cashback.json").optJSONObject(bookingId)?.let(::parseGuestCashBack) ?: return null
-        val sent = photos[bookingId] ?: return found
-        val marked = sent.fold(found) { current, key -> current.marking(key, PhotoStatus.Checking) }
-        return marked.copy(expectedCents = marked.bundles.sumOf { it.onTrackCents })
     }
 
     override suspend fun pendingReviews(): List<PendingReview> = parsePendingReviews(read("reviews_pending.json"))
 
     override suspend fun bookingReviews(bookingId: String): BookingReviews =
         parseBookingReviews(read("booking_reviews.json").optJSONObject(bookingId) ?: JSONObject())
-
-    override suspend fun notifications(): List<TripNotification> {
-        if (left.isEmpty()) return emptyList()
-        return parseNotifications(read("notifications.json")).map { it.copy(read = it.id in seenNews) }
-    }
-
-    override suspend fun markNotificationRead(notificationId: String) {
-        seenNews += notificationId
-    }
 
     override suspend fun booking(id: String): Booking? = bookings().firstOrNull { it.id == id }
 
@@ -188,12 +178,11 @@ private class FixtureMemberSource(private val context: Context) : MemberSource {
         parseBookings(read("host_bookings.json")).map { answered[it.id] ?: it }
 
     private val answered = mutableMapOf<String, Booking>()
-    private val reviewed = mutableMapOf<String, PhotoDecision>()
 
     override suspend fun hostRequests(): List<Booking> =
         hostBookings().filter { it.status == BookingStatus.Requested }
 
-    override suspend fun approveBooking(bookingId: String): Booking = answer(bookingId, BookingStatus.Pending)
+    override suspend fun approveBooking(bookingId: String): Booking = answer(bookingId, BookingStatus.Confirmed)
 
     override suspend fun declineBooking(bookingId: String, reason: String): Booking =
         answer(bookingId, BookingStatus.Declined)
@@ -201,10 +190,6 @@ private class FixtureMemberSource(private val context: Context) : MemberSource {
     override suspend fun guestReviews(bookingId: String): ReviewList = ReviewList(0, emptyList())
 
     override suspend fun guestReviewSummary(bookingId: String): ReviewSummary = ReviewSummary("", 0, "")
-
-    override suspend fun reviewPhoto(submissionId: String, decision: PhotoDecision, note: String) {
-        reviewed[submissionId] = decision
-    }
 
     private suspend fun answer(bookingId: String, status: BookingStatus): Booking {
         val updated = hostRequests().first { it.id == bookingId }.copy(status = status)
@@ -228,11 +213,6 @@ private class FixtureMemberSource(private val context: Context) : MemberSource {
         this.tiers = tiers
         return tiers
     }
-
-    override suspend fun hostCashBack(bookingId: String): HostCashBack? =
-        read("host_cashback.json").optJSONObject(bookingId)?.let(::parseHostCashBack)?.let { trip ->
-            reviewed.entries.fold(trip) { current, (id, decision) -> current.marking(id, decision) }
-        }
 
     override suspend fun tripStay(bookingId: String): TripStay? =
         read("trip_stays.json").optJSONObject(bookingId)?.let(::parseTripStay)?.let {

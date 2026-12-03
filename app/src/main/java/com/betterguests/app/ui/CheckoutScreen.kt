@@ -48,14 +48,8 @@ import com.betterguests.app.data.CHECKOUT_STAGES
 import com.betterguests.app.data.formatClosingDay
 import com.betterguests.app.data.CheckoutStep
 import com.betterguests.app.data.CheckoutWindow
-import com.betterguests.app.data.GuestBundle
-import com.betterguests.app.data.GuestCashBack
-import com.betterguests.app.data.PhotoDeskState
-import com.betterguests.app.data.RefundState
 import com.betterguests.app.data.checkoutChecklist
 import com.betterguests.app.data.checkoutWindow
-import com.betterguests.app.data.skippingPhotosLeaves
-import com.betterguests.app.data.formatCents
 import com.betterguests.app.data.formatMoment
 import com.betterguests.app.data.timeUntil
 import com.betterguests.ui.BG
@@ -70,10 +64,6 @@ import java.time.Instant
 import kotlinx.coroutines.delay
 
 private const val CLOCK_TICK_MS = 30_000L
-private const val ON_TRACK_ROW = 2
-private const val VERIFY_STUB = "Verify your ID on the website."
-
-private fun photoCount(count: Int): String = "$count ${if (count == 1) "photo" else "photos"}"
 
 @Composable
 fun CheckoutScreen(model: CheckoutViewModel, onClose: () -> Unit, onNotice: (String) -> Unit) {
@@ -84,7 +74,6 @@ fun CheckoutScreen(model: CheckoutViewModel, onClose: () -> Unit, onNotice: (Str
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 now = Instant.now()
-                model.refreshCashBack()
                 delay(CLOCK_TICK_MS)
             }
         }
@@ -97,9 +86,6 @@ fun CheckoutScreen(model: CheckoutViewModel, onClose: () -> Unit, onNotice: (Str
         }
     }
     OneShotErrorToast(state.problem, model::problemShown)
-    val desk by model.photos.state.collectAsStateWithLifecycle()
-    val source = rememberPhotoSource(model.photos)
-    OneShotErrorToast(desk.problem, model.photos::problemShown)
     BackHandler(onBack = onClose)
     val page = (state.load as? Load.Ready)?.value
     val stage = state.step.stage.takeIf { page != null }
@@ -131,18 +117,9 @@ fun CheckoutScreen(model: CheckoutViewModel, onClose: () -> Unit, onNotice: (Str
                     onAction = model::load,
                 )
                 is Load.Ready -> key(state.step) {
-                    Step(load.value, state, desk, source, model, now, onClose, onNotice)
+                    Step(load.value, state, model, now, onClose)
                 }
             }
-        }
-        val cashBack = page?.cashBack
-        if (state.step == CheckoutStep.Done && cashBack != null && cashBack.finalCents > 0 &&
-            cashBack.refund != RefundState.Failed
-        ) {
-            FlowMoneyRain()
-        }
-        state.cheer?.takeIf { state.step == CheckoutStep.Photos }?.let {
-            Cheer(it, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -183,15 +160,11 @@ private fun Eyebrow(text: String) {
 private fun Step(
     page: CheckoutPage,
     state: CheckoutState,
-    desk: PhotoDeskState,
-    source: PhotoSource,
     model: CheckoutViewModel,
     now: Instant,
     onClose: () -> Unit,
-    onNotice: (String) -> Unit,
 ) {
     val stay = page.stay
-    val cashBack = page.cashBack
     val checklist = checkoutChecklist(stay.arrival?.checkoutInstructions.orEmpty())
     val window = checkoutWindow(stay, now)
     val checkedOut = window == CheckoutWindow.Done
@@ -200,14 +173,7 @@ private fun Step(
             Eyebrow("Checkout")
             FlowTitle("Opens in ${timeUntil(stay.checkOutOpensAt, now)}")
             FlowLede("Unlocks ${formatMoment(stay.checkOutOpensAt, stay.timeZone)}.")
-            FlowRows(
-                buildList {
-                    add("Checkout" to formatMoment(stay.checkOutAt, stay.timeZone))
-                    if (cashBack != null && cashBack.maxBackCents > 0) {
-                        add("${cashBack.backName} you can earn" to formatCents(cashBack.maxBackCents))
-                    }
-                },
-            )
+            FlowRows(listOf("Checkout" to formatMoment(stay.checkOutAt, stay.timeZone)))
         }
         CheckoutStep.Items -> FlowPage(
             {
@@ -219,81 +185,18 @@ private fun Step(
             FlowTitle("Before you go.")
             Checklist(checklist, state.ticked, model::tick)
         }
-        CheckoutStep.Offer -> if (cashBack != null) {
-            Offer(
-                cashBack,
-                skipLabel = if (skippingPhotosLeaves(model.entry, window)) {
-                    "Not now"
-                } else {
-                    "Skip to checkout"
-                },
-                onStart = model::startPhotos,
-                onSkip = { model.skipPhotoOffer(onClose) },
-                onVerify = { onNotice(VERIFY_STUB) },
-            )
-        } else {
-            Leave(cashBack, state, checklist.size, checkedOut, model)
-        }
-        CheckoutStep.Coach -> PhotoCoach { model.go(CheckoutStep.Photos) }
-        CheckoutStep.Photos -> {
-            val queued = state.currentPhoto
-            if (queued != null) {
-                PhotoStep(
-                    queued,
-                    state.photoIndex,
-                    state.queue.size,
-                    desk,
-                    source,
-                    onUse = model::sendPhoto,
-                    onRetake = model.photos::discard,
-                    onSkip = model::skipPhoto,
-                )
-            } else {
-                Leave(cashBack, state, checklist.size, checkedOut, model)
-            }
-        }
-        CheckoutStep.Leave -> Leave(cashBack, state, checklist.size, checkedOut, model)
-        CheckoutStep.Sent -> if (cashBack != null) Sent(cashBack, now, onClose)
+        CheckoutStep.Leave -> Leave(state, checklist.size, checkedOut, model)
         CheckoutStep.Review -> Review(state.reviews, model)
-        CheckoutStep.Done -> Done(
-            cashBack,
-            reviewed = (state.reviews as? Load.Ready)?.value?.hasMine == true,
-            onClose,
-        )
+        CheckoutStep.Done -> Done(onClose)
     }
 }
 
 @Composable
-private fun Leave(
-    cashBack: GuestCashBack?,
-    state: CheckoutState,
-    checklistSize: Int,
-    checkedOut: Boolean,
-    model: CheckoutViewModel,
-) {
-    FlowPage(
-        {
-            FlowDock(if (checkedOut) "Next" else "Check out", model::checkOut, state.leaving)
-            if (cashBack != null && cashBack.photosToTake > 0 && cashBack.canEarn && !checkedOut) {
-                FlowQuiet(
-                    if (cashBack.sentPhotos > 0) "Finish the photos first" else "Take the photos first",
-                    model::startPhotos,
-                )
-            }
-        },
-    ) {
+private fun Leave(state: CheckoutState, checklistSize: Int, checkedOut: Boolean, model: CheckoutViewModel) {
+    FlowPage({ FlowDock(if (checkedOut) "Next" else "Check out", model::checkOut, state.leaving) }) {
         FlowTitle("Ready to check out?")
         FlowLede("Your host is told you left.")
-        FlowRows(
-            buildList {
-                add("Checklist" to "${state.ticked.size} of $checklistSize")
-                if (cashBack != null && cashBack.bundles.isNotEmpty()) {
-                    add("Photos sent" to "${cashBack.sentPhotos} of ${cashBack.totalPhotos}")
-                    add("${cashBack.backName} on track" to formatCents(cashBack.onTrackCents))
-                }
-            },
-            earnedRow = ON_TRACK_ROW.takeIf { cashBack != null && cashBack.bundles.isNotEmpty() },
-        )
+        FlowRows(listOf("Checklist" to "${state.ticked.size} of $checklistSize"))
     }
 }
 
@@ -330,91 +233,6 @@ private fun Checklist(items: List<String>, ticked: Set<Int>, onTick: (Int) -> Un
             }
         }
     }
-}
-
-@Composable
-private fun Offer(
-    cashBack: GuestCashBack,
-    skipLabel: String,
-    onStart: () -> Unit,
-    onSkip: () -> Unit,
-    onVerify: () -> Unit,
-) {
-    FlowPage(
-        {
-            if (cashBack.verified) {
-                FlowDock("Take photos", onStart)
-            } else {
-                FlowDock("Verify your ID to earn", onVerify)
-            }
-            FlowQuiet(skipLabel, onSkip)
-        },
-    ) {
-        Eyebrow("Optional")
-        FlowTitle("Get up to ${formatCents(cashBack.maxBackCents)} back?")
-        FlowLede(
-            "Send ${photoCount(cashBack.photosToTake)}. " +
-                "Money goes back to your card after your host checks them.",
-        )
-        if (cashBack.cleaningFeeCents > 0) {
-            FlowLede("Your host keeps the cleaning fee share for any chore without a photo.")
-        }
-        if (cashBack.capNote.isNotEmpty()) FlowLede(cashBack.capNote)
-        BundleList(cashBack.bundles) { bundle ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(bundle.label, style = type(16.sp), modifier = Modifier.weight(1f).alignByBaseline())
-                Text(
-                    photoCount(bundle.chores.size),
-                    style = type(13.sp, BG.colors.ink3),
-                    modifier = Modifier.alignByBaseline(),
-                )
-                BundleAmount(bundle, Modifier.alignByBaseline())
-            }
-        }
-    }
-}
-
-@Composable
-private fun Sent(cashBack: GuestCashBack, now: Instant, onClose: () -> Unit) {
-    val earning = cashBack.finalCents > 0
-    FlowPage({ FlowDock("Back to your trip", onClose) }) {
-        FlowTitle(if (earning) cashBack.headline else "Cash back photos")
-        if (earning) FlowLede(cashBack.deliveryLine)
-        val note = cashBack.photosNote(now)
-        if (note.isNotEmpty()) FlowLede(note)
-        BundleList(cashBack.bundles) { bundle ->
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(bundle.label, style = type(16.sp), modifier = Modifier.weight(1f).alignByBaseline())
-                    BundleAmount(bundle, Modifier.alignByBaseline())
-                }
-                (listOf(bundle.line) + bundle.rejectedNotes).forEach {
-                    Text(it, style = type(13.sp, BG.colors.ink3))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BundleList(bundles: List<GuestBundle>, row: @Composable (GuestBundle) -> Unit) {
-    Column(Modifier.fillMaxWidth().restingPanel(flowCardShape).padding(horizontal = 18.dp, vertical = 4.dp)) {
-        bundles.forEachIndexed { index, bundle ->
-            if (index > 0) BGDivider()
-            Box(Modifier.fillMaxWidth().padding(vertical = 14.dp).semantics(mergeDescendants = true) {}) {
-                row(bundle)
-            }
-        }
-    }
-}
-
-@Composable
-private fun BundleAmount(bundle: GuestBundle, modifier: Modifier) {
-    Text(
-        formatCents(bundle.amountCents),
-        style = type(16.sp, BG.colors.verifiedInk, FontWeight.SemiBold),
-        modifier = modifier,
-    )
 }
 
 @Composable
@@ -455,14 +273,9 @@ private fun Review(load: Load<BookingReviews>, model: CheckoutViewModel) {
 }
 
 @Composable
-private fun Done(cashBack: GuestCashBack?, reviewed: Boolean, onClose: () -> Unit) {
+private fun Done(onClose: () -> Unit) {
     FlowPage({ FlowDock("Back to your trip", onClose) }) {
         Box(Modifier.padding(top = 48.dp)) { BGVerifiedStamp(size = 56.dp, color = BG.colors.verified) }
-        if (cashBack != null && cashBack.finalCents > 0) {
-            FlowTitle(cashBack.headline)
-            FlowLede(cashBack.deliveryLine)
-        } else {
-            FlowTitle("All checked out.")
-        }
+        FlowTitle("All checked out.")
     }
 }

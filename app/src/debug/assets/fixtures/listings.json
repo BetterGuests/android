@@ -15,8 +15,7 @@
     "longitude": -111.76
    },
    "price": {
-    "nightly_cents": 38600,
-    "cleaning_fee_cents": 9000
+    "nightly_cents": 38600
    },
    "beds": 3,
    "bedrooms": 2,
@@ -63,27 +62,6 @@
      "position": 1
     }
    ],
-   "cash_back": [
-    {
-     "key": "kitchen",
-     "label": "Kitchen",
-     "amount_cents": 5000,
-     "chores": [
-      "run_dishwasher",
-      "empty_fridge",
-      "wipe_counters"
-     ]
-    },
-    {
-     "key": "beds_towels",
-     "label": "Beds & towels",
-     "amount_cents": 5000,
-     "chores": [
-      "strip_beds",
-      "towels_in_hamper"
-     ]
-    }
-   ],
    "rating": {
     "average": 4.95,
     "count": 28
@@ -105,8 +83,7 @@
     "longitude": -111.65
    },
    "price": {
-    "nightly_cents": 14200,
-    "cleaning_fee_cents": 0
+    "nightly_cents": 14200
    },
    "beds": 1,
    "bedrooms": 2,
@@ -153,27 +130,6 @@
      "position": 1
     }
    ],
-   "cash_back": [
-    {
-     "key": "kitchen",
-     "label": "Kitchen",
-     "amount_cents": 5000,
-     "chores": [
-      "run_dishwasher",
-      "empty_fridge",
-      "wipe_counters"
-     ]
-    },
-    {
-     "key": "beds_towels",
-     "label": "Beds & towels",
-     "amount_cents": 5000,
-     "chores": [
-      "strip_beds",
-      "towels_in_hamper"
-     ]
-    }
-   ],
    "rating": {
     "average": 4.7,
     "count": 9
@@ -194,8 +150,7 @@
     "longitude": -111.92
    },
    "price": {
-    "nightly_cents": 25400,
-    "cleaning_fee_cents": 0
+    "nightly_cents": 25400
    },
    "beds": 3,
    "bedrooms": 2,
@@ -241,27 +196,6 @@
      "alt_text": "Bedroom 1",
      "position": 1
     }
-   ],
-   "cash_back": [
-    {
-     "key": "kitchen",
-     "label": "Kitchen",
-     "amount_cents": 5000,
-     "chores": [
-      "run_dishwasher",
-      "empty_fridge",
-      "wipe_counters"
-     ]
-    },
-    {
-     "key": "beds_towels",
-     "label": "Beds & towels",
-     "amount_cents": 5000,
-     "chores": [
-      "strip_beds",
-      "towels_in_hamper"
-     ]
-    }
    ]
   },
   {
@@ -279,8 +213,7 @@
     "longitude": -111.76
    },
    "price": {
-    "nightly_cents": 21200,
-    "cleaning_fee_cents": 0
+    "nightly_cents": 21200
    },
    "beds": 2,
    "bedrooms": 2,
@@ -321,27 +254,6 @@
      "position": 0
     }
    ],
-   "cash_back": [
-    {
-     "key": "kitchen",
-     "label": "Kitchen",
-     "amount_cents": 5000,
-     "chores": [
-      "run_dishwasher",
-      "empty_fridge",
-      "wipe_counters"
-     ]
-    },
-    {
-     "key": "beds_towels",
-     "label": "Beds & towels",
-     "amount_cents": 5000,
-     "chores": [
-      "strip_beds",
-      "towels_in_hamper"
-     ]
-    }
-   ],
    "rating": {
     "average": 4.9,
     "count": 41
@@ -362,8 +274,7 @@
     "longitude": -83.51
    },
    "price": {
-    "nightly_cents": 18900,
-    "cleaning_fee_cents": 0
+    "nightly_cents": 18900
    },
    "beds": 3,
    "bedrooms": 2,
@@ -410,27 +321,6 @@
      "position": 1
     }
    ],
-   "cash_back": [
-    {
-     "key": "kitchen",
-     "label": "Kitchen",
-     "amount_cents": 5000,
-     "chores": [
-      "run_dishwasher",
-      "empty_fridge",
-      "wipe_counters"
-     ]
-    },
-    {
-     "key": "beds_towels",
-     "label": "Beds & towels",
-     "amount_cents": 5000,
-     "chores": [
-      "strip_beds",
-      "towels_in_hamper"
-     ]
-    }
-   ],
    "rating": {
     "average": 4.8,
     "count": 17
@@ -451,8 +341,7 @@
     "longitude": -83.92
    },
    "price": {
-    "nightly_cents": 12100,
-    "cleaning_fee_cents": 0
+    "nightly_cents": 12100
    },
    "beds": 1,
    "bedrooms": 2,
@@ -492,27 +381,6 @@
      "alt_text": "Exterior",
      "position": 0
     }
-   ],
-   "cash_back": [
-    {
-     "key": "kitchen",
-     "label": "Kitchen",
-     "amount_cents": 5000,
-     "chores": [
-      "run_dishwasher",
-      "empty_fridge",
-      "wipe_counters"
-     ]
-    },
-    {
-     "key": "beds_towels",
-     "label": "Beds & towels",
-     "amount_cents": 5000,
-     "chores": [
-      "strip_beds",
-      "towels_in_hamper"
-     ]
-    }
    ]
   },
   {
@@ -530,8 +398,7 @@
     "longitude": -85.62
    },
    "price": {
-    "nightly_cents": 23300,
-    "cleaning_fee_cents": 0
+    "nightly_cents": 23300
    },
    "beds": 3,
    "bedrooms": 2,
@@ -576,27 +443,6 @@
      "card_url": "file:///android_asset/fixtures/photo_b.jpg",
      "alt_text": "Bedroom 1",
      "position": 1
-    }
-   ],
-   "cash_back": [
-    {
-     "key": "kitchen",
-     "label": "Kitchen",
-     "amount_cents": 5000,
-     "chores": [
-      "run_dishwasher",
-      "empty_fridge",
-      "wipe_counters"
-     ]
-    },
-    {
-     "key": "beds_towels",
-     "label": "Beds & towels",
-     "amount_cents": 5000,
-     "chores": [
-      "strip_beds",
-      "towels_in_hamper"
-     ]
     }
    ],
    "rating": {

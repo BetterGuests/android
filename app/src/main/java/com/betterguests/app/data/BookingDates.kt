@@ -6,8 +6,6 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 import org.json.JSONObject
 
-private const val FULL_REFUND_NOTICE_DAYS = 5L
-
 data class BookedRange(val start: LocalDate, val end: LocalDate) {
     fun covers(night: LocalDate): Boolean = night >= start && night < end
 
@@ -62,22 +60,4 @@ data class GuestCounts(val adults: Int = 0, val children: Int = 0, val infants: 
 
     private fun counted(count: Int, word: String): String? =
         if (count > 0) "$count $word${if (count == 1) "" else "s"}" else null
-}
-
-data class CancellationNote(val lead: String, val strong: String)
-
-fun cancellationNote(checkIn: LocalDate, today: LocalDate = LocalDate.now()): CancellationNote {
-    val deadline = checkIn.minusDays(FULL_REFUND_NOTICE_DAYS)
-    return if (deadline <= today) {
-        CancellationNote("Free cancellation for", "4 hours after approval")
-    } else {
-        CancellationNote("Free cancellation until", DateTimeFormatter.ofPattern("MMMM d", Locale.US).format(deadline))
-    }
-}
-
-fun cancellationTerms(hasCleaningFee: Boolean): String {
-    val half = if (hasCleaningFee) "of the nightly price back, plus the whole cleaning fee" else "back"
-    return "Your host has 12 hours to answer. Full refund if you cancel within 4 hours of approval, or 5 or more " +
-        "days before check-in. After that you get half $half. No automatic refund after check-in. Entry details " +
-        "show once free cancellation has ended."
 }

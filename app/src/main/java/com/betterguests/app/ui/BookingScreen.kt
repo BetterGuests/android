@@ -36,27 +36,22 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.betterguests.app.R
 import com.betterguests.app.data.BookedRange
+import com.betterguests.app.data.Booking
 import com.betterguests.app.data.DateSelection
 import com.betterguests.app.data.GuestCounts
 import com.betterguests.app.data.Quote
 import com.betterguests.app.data.Stay
-import com.betterguests.app.data.cancellationNote
-import com.betterguests.app.data.cancellationTerms
 import com.betterguests.app.data.estimatedPrice
 import com.betterguests.app.data.formatCents
 import com.betterguests.app.data.nightsCount
 import com.betterguests.app.data.quotedPrice
 import com.betterguests.ui.BG
-import com.betterguests.ui.BGBanner
 import com.betterguests.ui.BGButton
 import com.betterguests.ui.BGButtonSize
 import com.betterguests.ui.BGButtonVariant
@@ -85,15 +80,18 @@ fun BookingScreen(
     quotes: QuoteViewModel,
     initialDates: DateSelection,
     initialParty: GuestCounts,
+    requests: BookingRequestViewModel,
+    listingId: String,
     signedIn: Boolean,
+    onSignIn: () -> Unit,
     onClose: () -> Unit,
-    onUnavailable: (String) -> Unit,
+    onRequested: (Booking) -> Unit,
 ) {
     val load by model.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().background(BG.colors.ground).statusBarsPadding().navigationBarsPadding()) {
         BGTopBar(
             Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-            title = "Confirm and pay",
+            title = "Request to book",
             onBack = onClose,
             close = true,
         )
@@ -112,7 +110,7 @@ fun BookingScreen(
                 if (page == null) {
                     EmptyState(R.drawable.empty_compass, "Stay not found", modifier = Modifier.fillMaxSize())
                 } else {
-                    BookingForm(page, quotes, initialDates, initialParty, signedIn, onUnavailable)
+                    BookingForm(page, quotes, requests, listingId, initialDates, initialParty, signedIn, onSignIn, onRequested)
                 }
             }
         }
@@ -124,11 +122,15 @@ fun BookingScreen(
 private fun BookingForm(
     page: BookingPage,
     quotes: QuoteViewModel,
+    requests: BookingRequestViewModel,
+    listingId: String,
     initialDates: DateSelection,
     initialParty: GuestCounts,
     signedIn: Boolean,
-    onUnavailable: (String) -> Unit,
+    onSignIn: () -> Unit,
+    onRequested: (Booking) -> Unit,
 ) {
+    val sending by requests.state.collectAsStateWithLifecycle()
     val stay = page.stay
     val booked = page.booked.orEmpty()
     val minimumNights = stay.minimumNights.coerceAtLeast(1)
@@ -155,12 +157,11 @@ private fun BookingForm(
     val quoting = quoteLoad == Load.Loading
     val stayMinimum = quote?.minimumNights ?: minimumNights
     val tooShort = !quoting && dates.nights in 1 until stayMinimum
-    val cleaningFeeCents = quote?.cleaningFeeCents ?: Math.round(stay.cleaningFee * CENTS_PER_DOLLAR)
     val price = when {
         quoting || dates.nights <= 0 -> null
         quote != null -> quotedPrice(quote)
         else -> stay.nightly?.let {
-            estimatedPrice(Math.round(it * CENTS_PER_DOLLAR), dates.nights, cleaningFeeCents)
+            estimatedPrice(Math.round(it * CENTS_PER_DOLLAR), dates.nights)
         }
     }
     val bookable = start != null && end != null && stay.nightly != null &&
@@ -186,22 +187,6 @@ private fun BookingForm(
                 }
             }
             BGDivider()
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Cancellation", style = type(15.sp, weight = FontWeight.SemiBold))
-                if (start != null) {
-                    val note = cancellationNote(start)
-                    Text(
-                        buildAnnotatedString {
-                            append(note.lead + " ")
-                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(note.strong) }
-                            append(".")
-                        },
-                        style = type(14.sp),
-                    )
-                }
-                Text(cancellationTerms(cleaningFeeCents > 0), style = type(13.sp, BG.colors.ink2, lineHeight = 19.sp))
-            }
-            BGDivider()
             Changeable("Dates", if (end == null) "Add dates" else dates.summary, "Change dates") {
                 editor = BookingEditor.Dates
             }
@@ -216,16 +201,8 @@ private fun BookingForm(
             } else if (price != null) {
                 PriceLine(price.line, formatCents(price.listedStayCents))
                 price.discount?.let { PriceLine(it.line, it.amount) }
-                if (price.cleaningFeeCents > 0) PriceLine("Cleaning fee", formatCents(price.cleaningFeeCents))
                 BGDivider()
                 PriceLine("Total USD", formatCents(price.totalCents), FontWeight.SemiBold)
-                if (price.cleaningFeeCents > 0) {
-                    Text(
-                        "Send a photo of each chore within 24 hours of checkout to get the cleaning fee back. " +
-                            "Your host keeps the share for missing or rejected photos.",
-                        style = type(13.sp, BG.colors.ink2, lineHeight = 19.sp),
-                    )
-                }
             } else {
                 Text(
                     if (minimumNights > 1) {
@@ -245,30 +222,29 @@ private fun BookingForm(
             }
         }
         Card {
-            Heading("Payment method")
-            BGBanner(message = "Card payments are not in the app yet. Nothing is charged or held here.")
+            Heading("Request")
             Text(
-                "The total is held when you book. Charged only if your host approves; " +
-                    "otherwise the hold is released.",
-                style = type(13.sp, BG.colors.ink2, lineHeight = 19.sp),
+                "The host confirms your request, then you pay the host directly.",
+                style = type(14.sp, BG.colors.ink2, lineHeight = 20.sp),
             )
             BGButton(
-                "Confirm and pay",
+                "Request",
                 {
-                    onUnavailable(
-                        if (signedIn) {
-                            "Booking isn't in the app yet, so no request was sent."
-                        } else {
-                            "Sign in to book. No request was sent."
-                        },
-                    )
+                    if (signedIn) {
+                        requests.send(listingId, dates, price?.totalCents, onRequested)
+                    } else {
+                        onSignIn()
+                    }
                 },
                 enabled = bookable,
+                loading = sending.sending,
                 size = BGButtonSize.Md,
                 fullWidth = true,
             )
         }
     }
+
+    OneShotErrorToast(sending.problem, requests::problemShown)
 
     editor?.let { open ->
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)

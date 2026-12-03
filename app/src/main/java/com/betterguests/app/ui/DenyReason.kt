@@ -59,7 +59,7 @@ fun DenyReason(guestName: String, reason: String, enabled: Boolean, onChange: (S
                 }
             },
         )
-        Text("$guestName will see this. Their card hold is released.", style = type(15.sp, BG.colors.ink2))
+        Text("$guestName will see this.", style = type(15.sp, BG.colors.ink2))
     }
 }
 

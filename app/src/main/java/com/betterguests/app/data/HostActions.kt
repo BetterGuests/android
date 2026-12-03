@@ -2,7 +2,6 @@ package com.betterguests.app.data
 
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -12,9 +11,7 @@ import kotlin.math.min
 import org.json.JSONObject
 
 const val MAX_DECLINE_REASON = 500
-const val MAX_REVIEW_NOTE = 500
 const val VERIFICATION_REQUIRED = "verification_required"
-const val NOTE_REQUIRED = "Tell your guest why."
 
 private const val COMMIT_SHARE = 0.35f
 private const val MAX_COMMIT_DISTANCE = 140f
@@ -34,29 +31,13 @@ fun queueOrder(requests: List<Booking>, skipped: List<String>): List<Booking> {
 
 fun requestsLede(count: Int): String = when (count) {
     0 -> "No requests waiting."
-    1 -> "1 request waiting. Guests are not charged until you approve."
-    else -> "$count requests waiting. Guests are not charged until you approve."
+    1 -> "1 request waiting."
+    else -> "$count requests waiting."
 }
-
-val Booking.isApprovable: Boolean
-    get() = status == BookingStatus.Requested && paymentStatus == "authorized"
-
-val Booking.hostRequestNote: String
-    get() = if (isApprovable) {
-        "Answer within 12 hours, or by check-in if sooner. Charged only if you approve."
-    } else {
-        "Confirming card hold."
-    }
 
 val Booking.hostStatusLabel: String
     get() = when (status) {
         BookingStatus.Requested -> "Waiting for your answer"
-        BookingStatus.Pending ->
-            if (paymentStatus == "authorized" || paymentStatus == "succeeded") {
-                "Request approved"
-            } else {
-                "Waiting for payment"
-            }
         BookingStatus.Declined -> "Request denied"
         BookingStatus.Cancelled -> "Booking cancelled"
         BookingStatus.Confirmed -> "Confirmed"
@@ -98,7 +79,7 @@ suspend fun answerRequest(
     when (verdict) {
         Verdict.Accept -> RequestOutcome.Decided(
             member.approveBooking(request.id),
-            "Approved. ${request.guestName} can pay now.",
+            "Approved. ${request.guestName} is confirmed.",
         )
         Verdict.Reject -> RequestOutcome.Decided(
             member.declineBooking(request.id, reason),
@@ -111,61 +92,6 @@ suspend fun answerRequest(
     } else {
         RequestOutcome.Refused(requestRefusal(request.guestName, failure))
     }
-}
-
-enum class PhotoDecision(val key: String, val taskStatus: String) {
-    Approve("approve", "approved"),
-    Reject("reject", "rejected"),
-}
-
-private fun photoRefusal(failure: IOException): String {
-    val refusal = failure as? ApiException ?: return "Something went wrong. Try again."
-    val message = refusal.message.orEmpty()
-    return when {
-        refusal.status == HttpURLConnection.HTTP_UNAVAILABLE -> "Photo upload is not ready yet. Try again later."
-        refusal.status == HttpURLConnection.HTTP_UNAUTHORIZED -> "Please sign in to see this."
-        refusal.status == HttpURLConnection.HTTP_NOT_FOUND -> "We could not find this booking."
-        refusal.status == HttpURLConnection.HTTP_FORBIDDEN -> "You do not have access to this."
-        message.isEmpty() || refusal.status >= HttpURLConnection.HTTP_INTERNAL_ERROR ->
-            "Something went wrong. Try again."
-        else -> message
-    }
-}
-
-sealed interface PhotoOutcome {
-    data class Reviewed(val explanation: String) : PhotoOutcome
-
-    data class Refused(val explanation: String) : PhotoOutcome
-}
-
-suspend fun sendPhotoReview(
-    member: MemberSource,
-    submissionId: String,
-    decision: PhotoDecision,
-    note: String,
-    isCleaningFee: Boolean,
-): PhotoOutcome = try {
-    member.reviewPhoto(submissionId, decision, if (decision == PhotoDecision.Reject) note.trim() else "")
-    PhotoOutcome.Reviewed(
-        when {
-            decision == PhotoDecision.Approve -> "Accepted."
-            isCleaningFee -> "Rejected. You keep this share of the cleaning fee."
-            else -> "Rejected. This photo will not pay cash back."
-        },
-    )
-} catch (failure: IOException) {
-    PhotoOutcome.Refused(photoRefusal(failure))
-}
-
-fun reviewLede(trip: HostCashBack, deadline: String, now: Instant = Instant.now()): String {
-    if (!trip.isReviewOpen(now)) return "Review closed on $deadline."
-    if (trip.waiting.isEmpty()) return if (trip.hasReviewed) "All photos reviewed." else "No photos sent yet."
-    val outcome = if (trip.cleaningFeeCents > 0) {
-        "share of the cleaning fee goes back to your guest."
-    } else {
-        "cash back comes out of your payout."
-    }
-    return "Reject anything not done by $deadline. After that, photos you have not rejected count and their $outcome"
 }
 
 data class ReviewSummary(val summary: String, val reviewCount: Int, val updatedAt: String) {

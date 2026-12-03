@@ -65,7 +65,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.betterguests.app.data.CancellationOptions
 import com.betterguests.app.data.Realtime
 import com.betterguests.app.data.TRIP_FRAMES
 import kotlinx.coroutines.delay
@@ -75,17 +74,12 @@ import kotlinx.coroutines.flow.merge
 
 private const val REFRESH_MS = 60_000L
 private const val REVIEWS_STUB = "Reviews aren't in the app yet."
-private const val PAY_STUB = "Payments aren't in the app yet."
-private const val VERIFY_STUB = "Verify your ID on the website."
 private const val REPORT_STUB = "Reporting a problem isn't in the app yet."
-private val photoPhases = setOf("checked_in", "checked_out", "completed")
-private val earningPhases = setOf("check_in_open", "checked_in")
 
 class TripDetailLinks(
     val onOpenStay: (String) -> Unit,
     val onMessage: (bookingId: String) -> Unit,
     val onCheckout: (bookingId: String) -> Unit,
-    val onPhotos: (bookingId: String) -> Unit,
     val onNotice: (String) -> Unit,
     val onBack: () -> Unit,
 )
@@ -174,7 +168,7 @@ fun TripDetailScreen(
             }
         }
     }
-    when (val asked = acting.confirm) {
+    when (acting.confirm) {
         TripConfirm.Withdraw -> ConfirmRemoval(
             title = "Cancel this request?",
             message = "Your dates will be released.",
@@ -189,14 +183,14 @@ fun TripDetailScreen(
             confirmLabel = "Cancel request",
             cancelLabel = "Keep request",
         )
-        is TripConfirm.CancelBooking -> ConfirmRemoval(
+        TripConfirm.CancelBooking -> ConfirmRemoval(
             title = "Cancel this booking?",
-            message = asked.terms.warning(detail?.stay?.timeZone.orEmpty()),
+            message = detail?.cancellation?.warning.orEmpty(),
             busy = acting.busy,
             error = null,
             onCancel = actions::keep,
             onConfirm = {
-                detail?.let { actions.cancel(it.booking.id, asked.terms) { model.reload() } }
+                detail?.let { actions.cancel(it.booking.id) { model.reload() } }
             },
             confirmLabel = "Cancel booking",
             busyLabel = "Cancelling…",
@@ -243,7 +237,7 @@ private fun TripCard(
     messaging: Boolean,
     onCheckIn: () -> Unit,
     onWithdraw: () -> Unit,
-    onCancel: (CancellationOptions) -> Unit,
+    onCancel: () -> Unit,
     onRetry: () -> Unit,
     links: TripDetailLinks,
 ) {
@@ -267,7 +261,6 @@ private fun TripCard(
         }
 
         val actionLabel = when (model.action) {
-            TripAction.Pay -> "Pay ${formatCents(booking.totalCents)}"
             TripAction.CheckIn -> "Check in"
             TripAction.Checkout -> if (detail.stay?.phase == "checked_out") "Finish checkout" else "Start checkout"
             TripAction.Review -> "Leave a review"
@@ -281,7 +274,6 @@ private fun TripCard(
                 actionLabel,
                 {
                     when (model.action) {
-                        TripAction.Pay -> links.onNotice(PAY_STUB)
                         TripAction.CheckIn -> onCheckIn()
                         TripAction.Checkout -> links.onCheckout(booking.id)
                         TripAction.Review, TripAction.SeeReviews -> links.onNotice(REVIEWS_STUB)
@@ -335,10 +327,7 @@ private fun TripCard(
             if (model.steps.isEmpty()) MoneyLine("Dates", "${formatDay(booking.startsOn)} to ${formatDay(booking.endsOn)}")
             MoneyLine(booking.stayLine, formatCents(booking.listedStayCents))
             booking.discount?.let { MoneyLine(it.line, it.amount) }
-            if (booking.cleaningFeeCents > 0) {
-                MoneyLine("Cleaning fee, back with chore photos", formatCents(booking.cleaningFeeCents))
-            }
-            MoneyLine(model.totalLabel, formatCents(booking.totalCents), total = true)
+            MoneyLine("Total", formatCents(booking.totalCents), total = true)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -362,22 +351,14 @@ private fun TripCard(
                     fullWidth = true,
                 )
             }
-            TripExtras(detail, onRetry, links.onPhotos, links.onNotice)
+            TripExtras(detail, onRetry)
             Cancellation(detail, onCancel, onRetry, links.onNotice)
         }
     }
 }
 
 @Composable
-private fun TripExtras(
-    detail: TripDetail,
-    onRetry: () -> Unit,
-    onPhotos: (bookingId: String) -> Unit,
-    onNotice: (String) -> Unit,
-) {
-    val booking = detail.booking
-    val phase = detail.stay?.phase
-    val open = booking.status == BookingStatus.Requested || booking.status == BookingStatus.Pending
+private fun TripExtras(detail: TripDetail, onRetry: () -> Unit) {
     if (detail.detailsFailed) {
         BGButton(
             "Load check-in details again",
@@ -387,40 +368,19 @@ private fun TripExtras(
             fullWidth = true,
         )
     }
-    when {
-        phase in photoPhases -> BGButton(
-            "Cash back photos",
-            { onPhotos(booking.id) },
-            variant = BGButtonVariant.Secondary,
-            size = BGButtonSize.Md,
-            fullWidth = true,
-        )
-        phase in earningPhases && detail.maxBackCents > 0 -> BGButton(
-            "Get up to ${formatCents(detail.maxBackCents)} back",
-            { onPhotos(booking.id) },
-            variant = BGButtonVariant.Link,
-            size = BGButtonSize.Md,
-        )
-        open && !booking.guestVerified -> BGButton(
-            "Verify your ID to earn money back",
-            { onNotice(VERIFY_STUB) },
-            variant = BGButtonVariant.Link,
-            size = BGButtonSize.Md,
-        )
-    }
 }
 
 @Composable
 private fun Cancellation(
     detail: TripDetail,
-    onCancel: (CancellationOptions) -> Unit,
+    onCancel: () -> Unit,
     onRetry: () -> Unit,
     onNotice: (String) -> Unit,
 ) {
     val zone = detail.stay?.timeZone.orEmpty()
     if (detail.cancellationFailed) {
-        Part("Cancel and refunds") {
-            Text("Refund details didn’t load.", style = type(15.sp, BG.colors.ink2))
+        Part("Cancel") {
+            Text("Cancel details didn’t load.", style = type(15.sp, BG.colors.ink2))
             BGButton(
                 "Try again",
                 onRetry,
@@ -431,9 +391,7 @@ private fun Cancellation(
         }
     }
     val options = detail.cancellation ?: return
-    options.cancellation?.let {
-        Part(it.headline) { Words(it.outcome(options.viewerIsGuest)) }
-    }
+    options.cancellation?.let { Part(it.headline) {} }
     options.report?.let {
         Part(it.title) {
             Words(it.details)
@@ -457,7 +415,7 @@ private fun Cancellation(
     if (options.canCancel) {
         BGButton(
             "Cancel booking",
-            { onCancel(options) },
+            onCancel,
             variant = BGButtonVariant.Ghost,
             size = BGButtonSize.Md,
         )

@@ -29,8 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.lifecycle.createSavedStateHandle
-import com.betterguests.app.data.AndroidPhotoFiles
-import com.betterguests.app.data.CheckoutEntry
 import com.betterguests.app.data.checkoutRoute
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,7 +46,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import com.betterguests.app.DebugTools
 import com.betterguests.app.data.StaysSource
 import com.betterguests.app.data.WishlistState
@@ -60,7 +57,7 @@ import com.betterguests.ui.BGRow
 
 private const val STAY_ROUTE = "stay/{id}"
 private const val TRIP_ROUTE = "trip/{id}"
-private const val CHECKOUT_ROUTE = "trip/{id}/checkout?from={from}"
+private const val CHECKOUT_ROUTE = "trip/{id}/checkout"
 private const val REVIEWS_STUB = "Reviews aren't in the app yet."
 private const val THREAD_ROUTE = "thread/{id}"
 private const val SEARCH_ROUTE = "search"
@@ -129,7 +126,6 @@ fun AppShell(
     val saving = remember(wishlistStore) { WishlistSaving(wishlistStore, scope, notices, signIn) }
     val saveStay = { stay: Stay -> saving.toggle(stay.id, stay.cardPhotos.firstOrNull()) }
     val findStay = { navigation.openTab(Tab.Explore) }
-    val photoFiles = remember(context) { AndroidPhotoFiles(context.applicationContext) }
     val openPage = { slug: String -> navigation.navigate("web/$slug") }
     var reservationId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -236,9 +232,18 @@ fun AppShell(
                     },
                     initialDates = datesFrom(destination.arguments, criteria.dates),
                     initialParty = criteria.party,
-                    signedIn = session is Session.SignedIn,
+                    requests = viewModel(key = "request-$id-${signedInMember?.account?.id}") {
+                        BookingRequestViewModel(signedInMember?.member)
+                    },
+                    listingId = id,
+                    signedIn = signedInMember != null,
+                    onSignIn = signIn,
                     onClose = { navigation.popBackStack() },
-                    onUnavailable = notify,
+                    onRequested = {
+                        notify("Requested")
+                        navigation.popBackStack()
+                        navigation.navigate("trip/${it.id}")
+                    },
                 )
             }
             composable(Tab.Trips.route) {
@@ -275,24 +280,19 @@ fun AppShell(
                             onOpenStay = { navigation.navigate("stay/$it") },
                             onMessage = opener.aboutBooking,
                             onCheckout = { navigation.navigate(checkoutRoute(it)) },
-                            onPhotos = { navigation.navigate(checkoutRoute(it, CheckoutEntry.Photos)) },
                             onNotice = notify,
                             onBack = { navigation.popBackStack() },
                         ),
                     )
                 }
             }
-            composable(
-                CHECKOUT_ROUTE,
-                arguments = listOf(navArgument("from") { nullable = true }),
-            ) { destination ->
+            composable(CHECKOUT_ROUTE) { destination ->
                 val id = destination.arguments?.getString("id").orEmpty()
-                val from = CheckoutEntry.from(destination.arguments?.getString("from"))
                 MembersOnly(session, SignInPrompt.Trips, signIn) { member ->
                     CheckoutScreen(
                         viewModel(key = "checkout-${member.account.id}-$id") {
                             val memory = SavedStateMemory(createSavedStateHandle())
-                            CheckoutViewModel(member.member, id, memory, photoFiles, from)
+                            CheckoutViewModel(member.member, id, memory)
                         },
                         onClose = { navigation.backToTrip(id) },
                         onNotice = notify,
@@ -480,14 +480,13 @@ fun AppShell(
                         ReservationScreen(
                             reservation,
                             viewModel(key = "decision-${member.account.id}-$id") { DecisionViewModel(member.member) },
-                            viewModel(key = "photos-${member.account.id}-$id") { PhotoReviewViewModel(member.member) },
                             member.member,
                             onBack = dismiss,
                             onSettled = { decided ->
                                 if (decided != null) {
                                     reservation.update { it?.copy(booking = decided) }
                                 }
-                                reservation.reload { current, fresh -> current?.refreshedBy(fresh) ?: fresh }
+                                reservation.reload()
                                 hosting?.reload()
                             },
                             messaging = messages.opening,
@@ -497,13 +496,6 @@ fun AppShell(
                     }
                 }
             }
-        }
-        (session as? Session.SignedIn)?.let { member ->
-            CashBackCelebration(
-                viewModel(key = "celebration-${member.account.id}") { CelebrationViewModel(member.member) },
-                member.member,
-                onReadReview = { notify(REVIEWS_STUB) },
-            )
         }
         WishlistLayer(
             saving,

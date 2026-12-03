@@ -13,7 +13,7 @@ private const val TIERS = """{"tiers":[{"tier":"top","label":"Top guests","perce
     {"tier":"great","label":"Great guests","percent":10}],"max_percent":20}"""
 
 private const val QUOTE = """{"nights":[{"date":"2026-12-12","price_cents":10000},{"date":"2026-12-13","price_cents":10000}],
-    "stay_before_discount_cents":20000,"stay_cents":18000,"cleaning_fee_cents":5000,"total_cents":23000,
+    "stay_before_discount_cents":20000,"stay_cents":18000,"total_cents":18000,
     "guest_tier":"great","discount_percent":10,"discount_cents":2000,"minimum_nights":1}"""
 
 class DiscountsTest {
@@ -130,7 +130,7 @@ class DiscountsTest {
 
         assertEquals(20_000, quote.stayBeforeDiscountCents)
         assertEquals(18_000, quote.stayCents)
-        assertEquals(23_000, quote.totalCents)
+        assertEquals(18_000, quote.totalCents)
         assertEquals("Great guest discount (10%)", quote.discount?.line)
         assertEquals("-$20", quote.discount?.amount)
     }
@@ -141,7 +141,7 @@ class DiscountsTest {
 
         assertEquals("$100 × 2 nights", price.line)
         assertEquals(20_000, price.listedStayCents)
-        assertEquals(23_000, price.totalCents)
+        assertEquals(18_000, price.totalCents)
         assertEquals("-$20", price.discount?.amount)
     }
 

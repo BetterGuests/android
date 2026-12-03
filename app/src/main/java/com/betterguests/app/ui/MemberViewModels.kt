@@ -9,7 +9,6 @@ import com.betterguests.app.data.PendingReview
 import com.betterguests.app.data.Conversation
 import com.betterguests.app.data.GeoPoint
 import com.betterguests.app.data.BookingStatus
-import com.betterguests.app.data.HostCashBack
 import com.betterguests.app.data.HostListing
 import com.betterguests.app.data.ReviewList
 import com.betterguests.app.data.HostOverview
@@ -152,12 +151,10 @@ data class TripDetail(
     val reviews: BookingReviews? = null,
     val cancellation: CancellationOptions? = null,
     val cancellationFailed: Boolean = false,
-    val maxBackCents: Long = 0,
 )
 
 private val offStatuses = setOf(BookingStatus.Declined, BookingStatus.Cancelled)
-private val unconfirmedStatuses = setOf(BookingStatus.Requested, BookingStatus.Pending)
-private val earningPhases = setOf("check_in_open", "checked_in")
+private val unconfirmedStatuses = setOf(BookingStatus.Requested)
 
 suspend fun loadTrip(member: MemberSource, stays: StaysSource, id: String): TripDetail? = coroutineScope {
     val booking = member.booking(id) ?: return@coroutineScope null
@@ -182,7 +179,6 @@ suspend fun loadTrip(member: MemberSource, stays: StaysSource, id: String): Trip
         }
     }
     val reviews = if (stay?.phase == "completed") optional { member.bookingReviews(id) } else null
-    val cashBack = if (stay?.phase in earningPhases) optional { member.guestCashBack(id) } else null
     val found = cancellation.await()
     TripDetail(
         booking = booking,
@@ -192,7 +188,6 @@ suspend fun loadTrip(member: MemberSource, stays: StaysSource, id: String): Trip
         reviews = reviews,
         cancellation = found?.first,
         cancellationFailed = found?.second == true,
-        maxBackCents = cashBack?.takeIf { it.canEarn || !it.verified }?.maxBackCents ?: 0,
     )
 }
 
@@ -226,28 +221,11 @@ suspend fun loadHosting(member: MemberSource, stays: StaysSource): Hosting = cor
     Hosting(overview, covers)
 }
 
-data class Reservation(
-    val booking: Booking,
-    val stay: TripStay?,
-    val cashBack: HostCashBack?,
-    val cashBackFailed: Boolean,
-) {
-    fun refreshedBy(fresh: Reservation?): Reservation = when {
-        fresh == null -> this
-        fresh.cashBackFailed && cashBack != null -> fresh.copy(cashBack = cashBack, cashBackFailed = false)
-        else -> fresh
-    }
-}
+data class Reservation(val booking: Booking, val stay: TripStay?)
 
 suspend fun loadReservation(member: MemberSource, id: String): Reservation? {
     val booking = member.hostBookings().firstOrNull { it.id == id } ?: return null
-    val stay = optional { member.tripStay(id) }
-    if (booking.status == BookingStatus.Requested) return Reservation(booking, stay, null, false)
-    return try {
-        Reservation(booking, stay, member.hostCashBack(id), false)
-    } catch (_: IOException) {
-        Reservation(booking, stay, null, true)
-    }
+    return Reservation(booking, optional { member.tripStay(id) })
 }
 
 suspend fun loadBooking(stays: StaysSource, id: String): BookingPage? {

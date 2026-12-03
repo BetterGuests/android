@@ -3,7 +3,6 @@ package com.betterguests.app.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.betterguests.app.data.Booking
-import com.betterguests.app.data.CancellationOptions
 import com.betterguests.app.data.MemberSource
 import com.betterguests.app.data.REQUEST_CANCELLED
 import com.betterguests.app.data.TripStay
@@ -21,7 +20,7 @@ const val CHECKED_IN_NOTICE = "You are checked in."
 sealed interface TripConfirm {
     data object Withdraw : TripConfirm
 
-    data class CancelBooking(val terms: CancellationOptions) : TripConfirm
+    data object CancelBooking : TripConfirm
 }
 
 data class TripActionState(
@@ -39,8 +38,8 @@ class TripActionsViewModel(private val member: MemberSource) : ViewModel() {
         mutableState.update { it.copy(confirm = TripConfirm.Withdraw) }
     }
 
-    fun askToCancel(terms: CancellationOptions) {
-        mutableState.update { it.copy(confirm = TripConfirm.CancelBooking(terms)) }
+    fun askToCancel() {
+        mutableState.update { it.copy(confirm = TripConfirm.CancelBooking) }
     }
 
     fun keep() {
@@ -63,8 +62,8 @@ class TripActionsViewModel(private val member: MemberSource) : ViewModel() {
         }
     }
 
-    fun cancel(bookingId: String, terms: CancellationOptions, onSettled: () -> Unit) {
-        act(onSettled) { member.cancelStay(bookingId, terms.refundCents).cancelledNotice }
+    fun cancel(bookingId: String, onSettled: () -> Unit) {
+        act(onSettled) { member.cancelStay(bookingId).cancelledNotice }
     }
 
     private fun act(onSettled: () -> Unit = {}, request: suspend () -> String) {

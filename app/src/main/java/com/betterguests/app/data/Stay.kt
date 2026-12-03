@@ -17,13 +17,6 @@ private const val NEW_LISTING_WINDOW_MS = 2L * 24 * 60 * 60 * 1000
 
 data class Photo(val url: String, val cardUrl: String, val alt: String)
 
-data class CashBackGroup(
-    val label: String,
-    val amount: Double,
-    val chores: List<String>,
-    val key: String = "",
-)
-
 data class Review(val id: String, val author: String, val rating: Int, val comment: String, val createdAt: String) {
     val month: String
         get() = runCatching {
@@ -47,7 +40,6 @@ data class Stay(
     val region: String,
     val type: String,
     val nightly: Double?,
-    val cleaningFee: Double,
     val beds: Int,
     val bedrooms: Int,
     val baths: Int,
@@ -66,7 +58,6 @@ data class Stay(
     val rulesSet: Boolean,
     val checkInTime: String,
     val checkOutTime: String,
-    val cashBack: List<CashBackGroup>?,
     val photos: List<Photo>,
     val category: StayCategory = StayCategory.House,
     val point: GeoPoint? = null,
@@ -85,8 +76,7 @@ data class Stay(
     }
 
     val tilePrice: String? = nightly?.let {
-        val feeNote = if (cleaningFee > 0) " with cleaning fee" else ""
-        "${formatMoney(it * SAMPLE_NIGHTS + cleaningFee)} for $SAMPLE_NIGHTS nights$feeNote"
+        "${formatMoney(it * SAMPLE_NIGHTS)} for $SAMPLE_NIGHTS nights"
     }
 }
 
@@ -135,7 +125,6 @@ fun parseStay(json: JSONObject): Stay {
         region = place.text("region"),
         type = json.text("property_type").let { if (it == "unique") "unique stay" else it.ifEmpty { "house" } },
         nightly = price?.let { it.optLong("nightly_cents") / CENTS_PER_DOLLAR },
-        cleaningFee = (price?.optLong("cleaning_fee_cents") ?: 0L) / CENTS_PER_DOLLAR,
         beds = json.optInt("beds"),
         bedrooms = json.optInt("bedrooms"),
         baths = json.optInt("bathrooms"),
@@ -154,14 +143,6 @@ fun parseStay(json: JSONObject): Stay {
         rulesSet = json.optBoolean("rules_set"),
         checkInTime = json.text("check_in_time").ifEmpty { "15:00" },
         checkOutTime = json.text("check_out_time").ifEmpty { "11:00" },
-        cashBack = json.optJSONArray("cash_back")?.objects()?.map {
-            CashBackGroup(
-                it.text("label"),
-                it.optLong("amount_cents") / CENTS_PER_DOLLAR,
-                it.optJSONArray("chores").strings(),
-                it.text("key"),
-            )
-        },
         photos = photos,
         category = stayCategory(json.text("type"), json.text("property_type")),
     )

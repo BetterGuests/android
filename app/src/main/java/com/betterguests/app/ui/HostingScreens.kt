@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.betterguests.app.R
 import com.betterguests.app.data.Booking
-import com.betterguests.app.data.BookingStatus
 import com.betterguests.app.data.HostListing
 import com.betterguests.app.data.HostOverview
 import com.betterguests.app.data.formatRange
@@ -54,16 +53,12 @@ import com.betterguests.ui.BGButtonVariant
 import com.betterguests.ui.BGGlyph
 import com.betterguests.ui.BGIcon
 import com.betterguests.ui.BGRadius
-import com.betterguests.ui.BGSegment
-import com.betterguests.ui.BGSegmented
 import com.betterguests.ui.BGTopBar
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private const val STRIP_LENGTH = 14
-private const val OVERVIEW = "overview"
-private const val PAYOUTS = "payouts"
 
 private val gutter = 16.dp
 private val railShape = RoundedCornerShape(BGRadius.card)
@@ -84,18 +79,9 @@ fun HostingScreen(
     onBack: () -> Unit,
 ) {
     val load by model.state.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(OVERVIEW) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         BGTopBar(Modifier.padding(horizontal = 16.dp), title = "Hosting", heading = true, onBack = onBack)
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            BGSegmented(
-                listOf(BGSegment(OVERVIEW, "Overview"), BGSegment(PAYOUTS, "Payouts")),
-                tab,
-                { tab = it },
-                label = "Hosting",
-            )
-        }
         Column(
             Modifier
                 .weight(1f)
@@ -112,9 +98,7 @@ fun HostingScreen(
                     actionLabel = "Try again",
                     onAction = model::refresh,
                 )
-                is Load.Ready -> if (tab == PAYOUTS) {
-                    EmptyState(R.drawable.empty_suitcase, "Payouts are on the website")
-                } else {
+                is Load.Ready -> {
                     val hosting = state.value
                     Rail(hosting, onOpenStay, onOpenListings, onOpenDiscounts, onUnavailable)
                     Requests(hosting.overview.requests, onOpenReservation, onOpenRequests)
@@ -239,7 +223,6 @@ private fun StayCard(booking: Booking, modifier: Modifier = Modifier, onClick: (
         OneLine(booking.guestName, 16, FontWeight.SemiBold)
         OneLine(formatRange(booking.startsOn, booking.endsOn), 14)
         OneLine(booking.listingTitle, 13, color = BG.colors.ink2)
-        if (booking.status == BookingStatus.Pending) OneLine("Waiting for payment", 13, color = BG.colors.ink2)
     }
 }
 

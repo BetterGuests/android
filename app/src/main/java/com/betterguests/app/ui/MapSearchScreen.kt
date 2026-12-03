@@ -552,7 +552,7 @@ private fun MapResult(stay: Stay, onOpen: (String) -> Unit) {
         reviewCount = stay.reviewCount,
         isNew = stay.isNew(),
         price = stay.nightly?.let(::formatMoney),
-        priceUnit = if (stay.cleaningFee > 0) "night + ${formatMoney(stay.cleaningFee)} cleaning fee" else "night",
+        priceUnit = "night",
         badge = stay.badge,
         photoCount = stay.cardPhotos.size,
         photo = { RemotePhoto(stay.cardPhotos.getOrNull(it), Modifier.fillMaxSize()) },

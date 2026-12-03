@@ -86,19 +86,13 @@ interface MemberSource {
 
     suspend fun cancellationOptions(bookingId: String): CancellationOptions
 
-    suspend fun cancelStay(bookingId: String, refundCents: Long): CancellationOptions
+    suspend fun cancelStay(bookingId: String): CancellationOptions
 
-    suspend fun guestCashBack(bookingId: String): GuestCashBack?
-
-    suspend fun submitTaskPhoto(bookingId: String, taskKey: String, photo: ByteArray)
+    suspend fun requestBooking(listingId: String, startsOn: LocalDate, endsOn: LocalDate, totalCents: Long?): Booking
 
     suspend fun pendingReviews(): List<PendingReview>
 
     suspend fun bookingReviews(bookingId: String): BookingReviews
-
-    suspend fun notifications(): List<TripNotification>
-
-    suspend fun markNotificationRead(notificationId: String)
 
     suspend fun conversations(): List<Conversation>
 
@@ -124,8 +118,6 @@ interface MemberSource {
 
     suspend fun hostBookings(): List<Booking>
 
-    suspend fun hostCashBack(bookingId: String): HostCashBack?
-
     suspend fun hostRequests(): List<Booking>
 
     suspend fun approveBooking(bookingId: String): Booking
@@ -135,8 +127,6 @@ interface MemberSource {
     suspend fun guestReviews(bookingId: String): ReviewList
 
     suspend fun guestReviewSummary(bookingId: String): ReviewSummary
-
-    suspend fun reviewPhoto(submissionId: String, decision: PhotoDecision, note: String)
 
     suspend fun reviewsAboutMe(): ReviewList
 
@@ -173,20 +163,21 @@ class HttpMemberSource(
     override suspend fun cancellationOptions(bookingId: String): CancellationOptions =
         parseCancellationOptions(api.get("${guestBooking(bookingId)}/cancellation"))
 
-    override suspend fun cancelStay(bookingId: String, refundCents: Long): CancellationOptions {
-        val body = JSONObject().put("refund_cents", refundCents)
-        return parseCancellationOptions(api.post("${guestBooking(bookingId)}/cancellation", body))
-    }
+    override suspend fun cancelStay(bookingId: String): CancellationOptions =
+        parseCancellationOptions(api.post("${guestBooking(bookingId)}/cancellation"))
 
-    override suspend fun guestCashBack(bookingId: String): GuestCashBack? =
-        orMissing { parseGuestCashBack(api.get("${guestBooking(bookingId)}/cashback")) }
-
-    override suspend fun submitTaskPhoto(bookingId: String, taskKey: String, photo: ByteArray) {
-        val task = "${guestBooking(bookingId)}/cashback/tasks/${encodeSegment(taskKey)}"
-        val request = JSONObject().put("content_type", PHOTO_CONTENT_TYPE).put("size_bytes", photo.size)
-        val ticket = api.post("$task/photo-upload", request)
-        api.putFile(ticket.text("upload_url"), PHOTO_CONTENT_TYPE, photo)
-        api.post("$task/photo", JSONObject().put("photo_key", ticket.text("photo_key")))
+    override suspend fun requestBooking(
+        listingId: String,
+        startsOn: LocalDate,
+        endsOn: LocalDate,
+        totalCents: Long?,
+    ): Booking {
+        val body = JSONObject()
+            .put("listing_id", listingId)
+            .put("starts_on", startsOn.toString())
+            .put("ends_on", endsOn.toString())
+            .putOpt("expected_total_cents", totalCents)
+        return parseBooking(api.post("/api/v1/bookings", body))
     }
 
     override suspend fun pendingReviews(): List<PendingReview> =
@@ -194,13 +185,6 @@ class HttpMemberSource(
 
     override suspend fun bookingReviews(bookingId: String): BookingReviews =
         parseBookingReviews(api.get("${guestBooking(bookingId)}/reviews"))
-
-    override suspend fun notifications(): List<TripNotification> =
-        parseNotifications(api.get("/api/v1/notifications"))
-
-    override suspend fun markNotificationRead(notificationId: String) {
-        api.post("/api/v1/notifications/${encodeSegment(notificationId)}/read")
-    }
 
     private fun guestBooking(id: String): String = "/api/v1/bookings/${encodeSegment(id)}"
 
@@ -254,10 +238,6 @@ class HttpMemberSource(
 
     override suspend fun hostBookings(): List<Booking> = parseBookings(api.get("/api/v1/hosting/bookings"))
 
-    override suspend fun hostCashBack(bookingId: String): HostCashBack? = orMissing {
-        parseHostCashBack(api.get("/api/v1/hosting/bookings/${encodeSegment(bookingId)}/cashback"))
-    }
-
     override suspend fun reviewsAboutMe(): ReviewList = parseReviewList(api.get("/api/v1/reviews/about-me"))
 
     override suspend fun hostRequests(): List<Booking> =
@@ -274,13 +254,6 @@ class HttpMemberSource(
 
     override suspend fun guestReviewSummary(bookingId: String): ReviewSummary =
         parseReviewSummary(api.get("${hostBooking(bookingId)}/guest-reviews/summary"))
-
-    override suspend fun reviewPhoto(submissionId: String, decision: PhotoDecision, note: String) {
-        api.post(
-            "/api/v1/cashback/submissions/${encodeSegment(submissionId)}/review",
-            JSONObject().put("decision", decision.key).put("note", note.trim()),
-        )
-    }
 
     override suspend fun quote(id: String, startsOn: LocalDate, endsOn: LocalDate): Quote = parseQuote(
         api.get("/api/v1/listings/${encodeSegment(id)}/quote?starts_on=$startsOn&ends_on=$endsOn"),

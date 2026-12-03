@@ -1,6 +1,5 @@
 package com.betterguests.app.data
 
-import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -8,11 +7,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-private const val REQUEST = """{"id":"b1","status":"requested","payment_status":"authorized","role":"host",
+private const val REQUEST = """{"id":"b1","status":"requested","role":"host",
     "guest_name":"Sam T.","starts_on":"2026-12-10","ends_on":"2026-12-12","nights":2,"total_cents":24000}"""
-
-private val before: Instant = Instant.parse("2026-12-01T00:00:00Z")
-private val after: Instant = Instant.parse("2026-12-20T00:00:00Z")
 
 class HostActionsTest {
     private val server = StubServer()
@@ -29,19 +25,6 @@ class HostActionsTest {
         return runBlocking { answerRequest(member, request, verdict, "no") }
     }
 
-    private fun trip(vararg statuses: String, fee: Long = 0, settlement: String = "", refund: String = "") =
-        parseHostCashBack(
-            JSONObject(
-                """{"settles_at":"2026-12-14T18:00:00Z","cleaning_fee_cents":$fee,"cap_cents":9000,
-                "expected_cents":6000,"earned_cents":3000,"settlement_status":"$settlement",
-                "cashback_refund":"$refund","bundles":[{"label":"Kitchen","tasks":[${
-                    statuses.mapIndexed { index, status ->
-                        """{"key":"k$index","label":"L","status":"$status","submission_id":"s$index"}"""
-                    }.joinToString(",")
-                }]}]}""",
-            ),
-        )
-
     @Test
     fun requestsComeFromTheBookingRequestsRoute() = runBlocking {
         server.reply(200, """{"bookings":[$REQUEST]}""")
@@ -54,15 +37,15 @@ class HostActionsTest {
 
     @Test
     fun approvingPostsToTheApproveRoute() = runBlocking {
-        server.reply(200, answered("pending"))
+        server.reply(200, answered("confirmed"))
 
         val outcome = answerRequest(member, request, Verdict.Accept) as RequestOutcome.Decided
 
         val sent = server.received()
         assertEquals("POST", sent.method)
         assertEquals("/api/v1/hosting/bookings/b1/approve", sent.path)
-        assertEquals(BookingStatus.Pending, outcome.booking.status)
-        assertEquals("Approved. Sam T. can pay now.", outcome.notice)
+        assertEquals(BookingStatus.Confirmed, outcome.booking.status)
+        assertEquals("Approved. Sam T. is confirmed.", outcome.notice)
     }
 
     @Test
@@ -107,7 +90,7 @@ class HostActionsTest {
 
     @Test
     fun aServerFaultIsNotRepeatedToTheHost() {
-        val outcome = refused(502, """{"error":"stripe exploded"}""", Verdict.Reject)
+        val outcome = refused(502, """{"error":"server exploded"}""", Verdict.Reject)
 
         assertEquals(
             RequestOutcome.Refused("We could not update Sam T.’s request. Something went wrong. Try again."),
@@ -125,45 +108,6 @@ class HostActionsTest {
             RequestOutcome.Refused("We could not update Sam T.’s request. You are offline. Try again."),
             outcome,
         )
-    }
-
-    @Test
-    fun acceptingAPhotoSendsOnlyTheDecisionAndAnEmptyNote() = runBlocking {
-        server.reply(200, """{"submission":{}}""")
-
-        val outcome = sendPhotoReview(member, "s1", PhotoDecision.Approve, "ignored", false)
-
-        val sent = server.received()
-        val body = JSONObject(sent.body)
-        assertEquals("/api/v1/cashback/submissions/s1/review", sent.path)
-        assertEquals(setOf("decision", "note"), body.keys().asSequence().toSet())
-        assertEquals("approve", body.getString("decision"))
-        assertEquals("", body.getString("note"))
-        assertEquals(PhotoOutcome.Reviewed("Accepted."), outcome)
-    }
-
-    @Test
-    fun rejectingAPhotoSendsTheNoteAndExplainsTheMoney() = runBlocking {
-        server.reply(200, "{}")
-        server.reply(200, "{}")
-
-        val cashBack = sendPhotoReview(member, "s1", PhotoDecision.Reject, " Still dirty ", false)
-        val fee = sendPhotoReview(member, "s1", PhotoDecision.Reject, "Still dirty", true)
-
-        val body = JSONObject(server.received().body)
-        assertEquals("reject", body.getString("decision"))
-        assertEquals("Still dirty", body.getString("note"))
-        assertEquals(PhotoOutcome.Reviewed("Rejected. This photo will not pay cash back."), cashBack)
-        assertEquals(PhotoOutcome.Reviewed("Rejected. You keep this share of the cleaning fee."), fee)
-    }
-
-    @Test
-    fun aClosedReviewShowsTheServerReason() = runBlocking {
-        server.reply(409, """{"error":"review is closed"}""")
-
-        val outcome = sendPhotoReview(member, "s1", PhotoDecision.Approve, "", false)
-
-        assertEquals(PhotoOutcome.Refused("review is closed"), outcome)
     }
 
     @Test
@@ -206,51 +150,10 @@ class HostActionsTest {
     }
 
     @Test
-    fun onlyAHeldCardCanBeApproved() {
-        assertEquals(true, request.isApprovable)
-        assertEquals(false, request.copy(paymentStatus = "pending").isApprovable)
-        assertEquals("Confirming card hold.", request.copy(paymentStatus = "").hostRequestNote)
-    }
-
-    @Test
-    fun theReviewLedeFollowsThePhotos() {
-        assertEquals("No photos sent yet.", reviewLede(trip("todo"), "Mon", before))
-        assertEquals("All photos reviewed.", reviewLede(trip("approved", "todo"), "Mon", before))
-        assertEquals("Review closed on Mon.", reviewLede(trip("checking"), "Mon", after))
-        assertEquals(
-            "Reject anything not done by Mon. After that, photos you have not rejected count and their " +
-                "cash back comes out of your payout.",
-            reviewLede(trip("checking"), "Mon", before),
-        )
-    }
-
-    @Test
-    fun aReviewedPhotoLeavesTheQueue() {
-        val marked = trip("checking", "checking").marking("s0", PhotoDecision.Approve)
-
-        assertEquals(listOf("s1"), marked.waiting.map { it.task.submissionId })
-    }
-
-    @Test
-    fun theMoneyLineAdmitsAnUndeliveredRefund() {
-        assertEquals("Cash back on track", trip("todo").moneyBackLine)
-        assertEquals("Cleaning fee returned", trip("todo", fee = 9000, settlement = "settled").moneyBackLine)
-
-        val waiting = trip("todo", settlement = "settled", refund = "failed")
-
-        assertEquals("Cash back not yet delivered", waiting.moneyBackLine)
-        assertEquals(6000L, waiting.moneyBackCents)
-    }
-
-    @Test
     fun hostsReadHostWordsForEveryStatus() {
-        fun label(status: BookingStatus, payment: String = "") =
-            request.copy(status = status, paymentStatus = payment).hostStatusLabel
+        fun label(status: BookingStatus) = request.copy(status = status).hostStatusLabel
 
-        assertEquals("Waiting for your answer", label(BookingStatus.Requested, "authorized"))
-        assertEquals("Waiting for payment", label(BookingStatus.Pending))
-        assertEquals("Request approved", label(BookingStatus.Pending, "authorized"))
-        assertEquals("Request approved", label(BookingStatus.Pending, "succeeded"))
+        assertEquals("Waiting for your answer", label(BookingStatus.Requested))
         assertEquals("Request denied", label(BookingStatus.Declined))
         assertEquals("Booking cancelled", label(BookingStatus.Cancelled))
         assertEquals("Confirmed", label(BookingStatus.Confirmed))

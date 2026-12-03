@@ -240,13 +240,6 @@ private fun SwipeRequest(
                         formatCents(request.totalCents),
                     style = type(14.sp, BG.colors.ink2),
                 )
-                if (request.cleaningFeeCents > 0) {
-                    Text(
-                        "Includes a ${formatCents(request.cleaningFeeCents)} cleaning fee, " +
-                            "refunded for chore photos you do not reject.",
-                        style = type(14.sp, BG.colors.ink2),
-                    )
-                }
                 Column(Modifier.fillMaxWidth().keepingSwipesOut(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (rejecting) {
                         Denial(

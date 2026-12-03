@@ -42,28 +42,6 @@ import kotlinx.coroutines.launch
 data class GuideStep(@param:DrawableRes val art: Int, val title: String, val body: String)
 
 enum class Guide(val title: String, val steps: List<GuideStep>) {
-    Cashback(
-        "How cashback works",
-        listOf(
-            GuideStep(
-                R.drawable.task_dishwasher,
-                "Do checkout jobs.",
-                "Send photos within 24 hours after checkout. Verified ID required.",
-            ),
-            GuideStep(
-                R.drawable.trust_verified_shield,
-                "Your host checks the photos.",
-                "They have 72 hours after checkout to reject one, with a reason. If they say nothing, it counts.",
-            ),
-            GuideStep(
-                R.drawable.trust_cash_stack,
-                "Get money back.",
-                "Each photo that counts earns its share of a bundle, usually $50 a bundle, up to 25% of what you " +
-                    "paid. With a cleaning fee, photos earn back that fee instead. Paid to your card after " +
-                    "review closes.",
-            ),
-        ),
-    ),
     Verification(
         "ID verification",
         listOf(
@@ -81,26 +59,6 @@ enum class Guide(val title: String, val steps: List<GuideStep>) {
                 R.drawable.trust_verified_shield,
                 "Hosts never see your ID.",
                 "Hosts see only that it was reviewed. We ask again after a year.",
-            ),
-        ),
-    ),
-    Disputes(
-        "How photo review works",
-        listOf(
-            GuideStep(
-                R.drawable.trust_scales,
-                "Your host decides on chore photos.",
-                "Hosts can reject a photo, with a reason, up to 72 hours after checkout.",
-            ),
-            GuideStep(
-                R.drawable.trust_scales,
-                "A rejection comes with a reason.",
-                "Your trip shows it. There is no appeal.",
-            ),
-            GuideStep(
-                R.drawable.trust_scales,
-                "No answer means it counts.",
-                "Cash back goes to the card you paid with after review closes. Damage is not part of photo review.",
             ),
         ),
     ),

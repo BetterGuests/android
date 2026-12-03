@@ -317,9 +317,9 @@ private fun Rows() {
             BGAvatar("Sam", photo = { SamplePhoto(2) })
         }
         Column {
-            BGRow("Payment", sub = "Visa ending 4242", value = "$1,480", onClick = {})
-            BGRow("Cash back", value = "$150", tone = BGRowTone.Green)
-            BGRow("Service fee", value = "$0", tone = BGRowTone.Muted)
+            BGRow("Stay", sub = "3 nights", value = "$1,480", onClick = {})
+            BGRow("Discount", value = "$150", tone = BGRowTone.Green)
+            BGRow("Taxes", value = "$0", tone = BGRowTone.Muted)
             BGRow("Total", value = "$1,330", tone = BGRowTone.Serif)
             BGRow(
                 "Help",
@@ -335,7 +335,7 @@ private fun Rows() {
 private fun Banners() {
     Section("Banners") {
         BGBanner(title = "Check-in is at 3 pm", message = "Your entry details arrive the day before.")
-        BGBanner(tone = BGBannerTone.Error, title = "Payment did not go through", message = "Try another card.")
+        BGBanner(tone = BGBannerTone.Error, title = "Request did not send", message = "Try again.")
         BGBanner(tone = BGBannerTone.Success, message = "Your ID is verified.")
     }
 }

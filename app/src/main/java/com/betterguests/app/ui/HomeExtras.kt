@@ -42,8 +42,6 @@ private data class TrustCard(
 
 private val trustCards = listOf(
     TrustCard(R.drawable.trust_verified_shield, "One ID check, good for a year", Guide.Verification, "ID verification"),
-    TrustCard(R.drawable.trust_cash_stack, "Cash back at checkout", Guide.Cashback, "How cashback works"),
-    TrustCard(R.drawable.trust_scales, "Photo review", Guide.Disputes, "How photo review works"),
 )
 
 @Composable

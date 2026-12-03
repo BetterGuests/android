@@ -610,7 +610,6 @@ private fun MeetHost(stay: Stay, onMessage: (() -> Unit)?, opening: Boolean) {
                 enabled = !opening,
                 fullWidth = true,
             )
-            ListingNote("Keep payments on Better Guests.")
         }
     }
 }
@@ -658,11 +657,7 @@ private fun ReserveBar(
     val nights = dates.nights
     val minimumNights = (quote?.minimumNights ?: stay.minimumNights).coerceAtLeast(1)
     val total = quote?.totalCents ?: stay.nightly?.takeIf { load == Load.Failed }?.let {
-        estimatedPrice(
-            Math.round(it * CENTS_PER_DOLLAR),
-            nights,
-            Math.round(stay.cleaningFee * CENTS_PER_DOLLAR),
-        ).totalCents
+        estimatedPrice(Math.round(it * CENTS_PER_DOLLAR), nights).totalCents
     }
 
     Column(Modifier.fillMaxWidth().background(BG.colors.ground)) {
@@ -693,12 +688,10 @@ private fun ReserveBar(
                         quote?.discount?.let { ListingNote("${it.line} ${it.amount}") }
                     } else {
                         stay.nightly?.let {
-                            val cleaning = if (stay.cleaningFee > 0) " + ${formatMoney(stay.cleaningFee)} cleaning" else ""
-                            Text("${formatMoney(it)} night$cleaning", style = type(16.sp, weight = FontWeight.SemiBold))
+                            Text("${formatMoney(it)} night", style = type(16.sp, weight = FontWeight.SemiBold))
                         }
                         ListingNote(dates.summary.ifEmpty { "Add dates" })
                     }
-                    if (dates.start != null) FreeCancellationPill()
                 }
                 BGButton(
                     "Request to book",
@@ -730,21 +723,6 @@ private fun ReserveBar(
     }
     BGErrorToast("This stay needs at least ${nightsCount(minimumNights)}.".takeIf { choosing && tooShort })
     BGErrorToast(toast)
-}
-
-@Composable
-private fun FreeCancellationPill() {
-    Row(
-        Modifier
-            .padding(top = 4.dp)
-            .background(BG.colors.sunken, CircleShape)
-            .padding(start = 10.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BGIcon(BGGlyph.Check, size = 14.dp)
-        Text("Free cancellation", style = type(13.sp))
-    }
 }
 
 @Composable
