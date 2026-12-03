@@ -65,13 +65,8 @@ private const val BOOK_ROUTE = "book/{id}?from={from}&until={until}"
 private const val STAY_MAP_ROUTE = "map/{id}"
 private const val MAP_ROUTE = "map"
 private const val WEB_ROUTE = "web/{slug}"
-private const val LISTINGS_ROUTE = "hosting/listings"
-private const val RESERVATION_PREFIX = "reservation/"
-private const val REQUESTS_ROUTE = "hosting/requests"
-private const val DISCOUNTS_ROUTE = "hosting/discounts"
 private const val GALLERY_ROUTE = "gallery"
 private const val AUTH_ROUTE = "auth"
-private const val HOSTING_ROUTE = "hosting"
 private const val SAVED_ROUTE = "saved/{id}"
 
 @Composable
@@ -89,13 +84,6 @@ fun AppShell(
     val context = LocalContext.current
     val notify = { message: String -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
     val session by sessions.session.collectAsStateWithLifecycle()
-    val hosting = (session as? Session.SignedIn)?.let { member ->
-        viewModel(key = "hosting-${member.account.id}") {
-            LoadViewModel { loadHosting(member.member, source) }
-        }
-    }
-    val hostingState = hosting?.state?.collectAsStateWithLifecycle()?.value
-    val hasListings = (hostingState as? Load.Ready)?.value?.overview?.listings?.isNotEmpty() == true
     val wishlistStore = (session as? Session.SignedIn)?.let { member ->
         viewModel(key = "wishlists-${member.account.id}") { WishlistsViewModel(member.member.wishlists) }.store
     }
@@ -110,7 +98,6 @@ fun AppShell(
     val selected = when (route) {
         SAVED_ROUTE -> Tab.Wishlists
         TRIP_ROUTE -> Tab.Trips
-        HOSTING_ROUTE, LISTINGS_ROUTE, REQUESTS_ROUTE, DISCOUNTS_ROUTE -> Tab.Profile
         else -> tabs.firstOrNull { it.route == route }
     }
     val signIn = {
@@ -127,15 +114,9 @@ fun AppShell(
     val saveStay = { stay: Stay -> saving.toggle(stay.id, stay.cardPhotos.firstOrNull()) }
     val findStay = { navigation.openTab(Tab.Explore) }
     val openPage = { slug: String -> navigation.navigate("web/$slug") }
-    var reservationId by rememberSaveable { mutableStateOf<String?>(null) }
-
     if (startRoute != null) {
         LaunchedEffect(Unit) {
-            if (startRoute.startsWith(RESERVATION_PREFIX)) {
-                reservationId = startRoute.removePrefix(RESERVATION_PREFIX)
-            } else {
-                navigation.navigate(startRoute)
-            }
+            navigation.navigate(startRoute)
         }
     }
 
@@ -172,7 +153,6 @@ fun AppShell(
                 val id = destination.arguments?.getString("id").orEmpty()
                 val signedIn = session as? Session.SignedIn
                 val opener = rememberThreadOpener(signedIn?.member) { navigation.navigate("thread/$it") }
-                val owned = (hostingState as? Load.Ready)?.value?.overview?.listings?.any { it.id == id } == true
                 StayDetailScreen(
                     viewModel { ListingViewModel(source, reads, id) },
                     quotes = viewModel(key = "quote-$id-${signedIn?.account?.id}") {
@@ -187,7 +167,7 @@ fun AppShell(
                     onSave = saveStay,
                     onMessageHost = {
                         if (signedIn == null) signIn() else opener.aboutListing(id)
-                    }.takeUnless { owned },
+                    },
                     openingChat = opener.opening,
                 )
             }
@@ -272,10 +252,6 @@ fun AppShell(
                         },
                         member.member.realtime,
                         messaging = opener.opening,
-                        onHostBooking = {
-                            navigation.popBackStack(TRIP_ROUTE, inclusive = true)
-                            reservationId = it
-                        },
                         links = TripDetailLinks(
                             onOpenStay = { navigation.navigate("stay/$it") },
                             onMessage = opener.aboutBooking,
@@ -324,74 +300,8 @@ fun AppShell(
                         onBack = { navigation.popBackStack() },
                         onViewStay = { navigation.navigate("trip/$it") },
                         onOpenListing = { navigation.navigate("stay/$it") },
-                        onOpenReservation = { reservationId = it },
                         onNotice = notify,
                     )
-                }
-            }
-            composable(HOSTING_ROUTE) {
-                MembersOnly(session, SignInPrompt.Hosting, signIn) {
-                    hosting?.let { model ->
-                        HostingScreen(
-                            model,
-                            onOpenReservation = { reservationId = it },
-                            onOpenListings = { navigation.navigate(LISTINGS_ROUTE) },
-                            onOpenStay = { navigation.navigate("stay/$it") },
-                            onUnavailable = notify,
-                            onOpenRequests = { navigation.navigate(REQUESTS_ROUTE) },
-                            onOpenDiscounts = { navigation.navigate(DISCOUNTS_ROUTE) },
-                            onBack = { navigation.popBackStack() },
-                        )
-                    }
-                }
-            }
-            composable(REQUESTS_ROUTE) {
-                MembersOnly(session, SignInPrompt.Hosting, signIn) { member ->
-                    val messages = rememberThreadOpener(member.member) { navigation.navigate("thread/$it") }
-                    val requests = viewModel(key = "requests-${member.account.id}") {
-                        LoadViewModel { member.member.hostRequests() }
-                    }
-                    HostRequestsScreen(
-                        requests,
-                        viewModel(key = "decisions-${member.account.id}") { DecisionViewModel(member.member) },
-                        member.member,
-                        onBack = { navigation.popBackStack() },
-                        onSettled = { decided ->
-                            if (decided != null) {
-                                requests.update { waiting -> waiting.filter { it.id != decided.id } }
-                            }
-                            requests.reload()
-                            hosting?.reload()
-                        },
-                        onOpenReservation = { reservationId = it },
-                        messaging = messages.opening,
-                        onMessage = messages.aboutBooking,
-                        onUnavailable = notify,
-                    )
-                }
-            }
-            composable(DISCOUNTS_ROUTE) {
-                MembersOnly(session, SignInPrompt.Hosting, signIn) { member ->
-                    val tiers = viewModel(key = "discounts-${member.account.id}") {
-                        LoadViewModel { member.member.discountTiers() }
-                    }
-                    DiscountsScreen(
-                        tiers,
-                        onSave = { member.member.saveDiscountTiers(it).also { saved -> tiers.update { saved } } },
-                        onBack = { navigation.popBackStack() },
-                    )
-                }
-            }
-            composable(LISTINGS_ROUTE) {
-                MembersOnly(session, SignInPrompt.Hosting, signIn) {
-                    hosting?.let { model ->
-                        HostListingsScreen(
-                            model,
-                            onBack = { navigation.popBackStack() },
-                            onOpenStay = { navigation.navigate("stay/$it") },
-                            onUnavailable = notify,
-                        )
-                    }
                 }
             }
             composable(Tab.Profile.route) {
@@ -422,8 +332,6 @@ fun AppShell(
                         onSignOut = sessions::signOut,
                         onUnavailable = notify,
                         onFindStay = findStay,
-                        onOpenHosting = if (hasListings) ({ navigation.navigate(HOSTING_ROUTE) }) else null,
-                        onOpenStay = { navigation.navigate("stay/$it") },
                         onOpenPage = openPage,
                         debugControls = controls,
                     )
@@ -465,37 +373,6 @@ fun AppShell(
                 }
             }
             DebugTools.gallery?.let { gallery -> composable(GALLERY_ROUTE) { gallery() } }
-        }
-        (session as? Session.SignedIn)?.let { member ->
-            reservationId?.let { id ->
-                key(id) {
-                    ReservationSheet(onClose = { reservationId = null }) { dismiss ->
-                        val messages = rememberThreadOpener(member.member) {
-                            reservationId = null
-                            navigation.navigate("thread/$it")
-                        }
-                        val reservation = viewModel(key = "reservation-${member.account.id}-$id") {
-                            LoadViewModel { loadReservation(member.member, id) }
-                        }
-                        ReservationScreen(
-                            reservation,
-                            viewModel(key = "decision-${member.account.id}-$id") { DecisionViewModel(member.member) },
-                            member.member,
-                            onBack = dismiss,
-                            onSettled = { decided ->
-                                if (decided != null) {
-                                    reservation.update { it?.copy(booking = decided) }
-                                }
-                                reservation.reload()
-                                hosting?.reload()
-                            },
-                            messaging = messages.opening,
-                            onMessage = messages.aboutBooking,
-                            onUnavailable = notify,
-                        )
-                    }
-                }
-            }
         }
         WishlistLayer(
             saving,
@@ -541,7 +418,6 @@ private fun NavHostController.openTab(tab: Tab) {
 private enum class SignInPrompt(@DrawableRes val art: Int, val title: String) {
     Trips(R.drawable.empty_suitcase, "Sign in to view your trips"),
     Messages(R.drawable.empty_guests, "Sign in to view your messages"),
-    Hosting(R.drawable.empty_guests, "Sign in to manage your hosting"),
     Profile(R.drawable.empty_guests, "Sign in to view your profile"),
     Wishlists(R.drawable.empty_oak_leaf, "Sign in to view your wishlists"),
 }

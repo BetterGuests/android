@@ -90,7 +90,6 @@ fun TripDetailScreen(
     actions: TripActionsViewModel,
     realtime: Realtime,
     messaging: Boolean,
-    onHostBooking: (String) -> Unit,
     links: TripDetailLinks,
 ) {
     val load by model.state.collectAsStateWithLifecycle()
@@ -110,9 +109,6 @@ fun TripDetailScreen(
                 },
             ).collect { model.reload() }
         }
-    }
-    LaunchedEffect(detail?.booking?.isHost) {
-        if (detail?.booking?.isHost == true) onHostBooking(detail.booking.id)
     }
     LaunchedEffect(acting.notice) {
         acting.notice?.let {

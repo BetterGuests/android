@@ -20,7 +20,6 @@ data class Account(
     val lastName: String,
 )
 
-private const val DISCOUNT_TIERS_PATH = "/api/v1/hosting/discount-tiers"
 
 const val BIO_MAX = 240
 const val DETAIL_MAX = 80
@@ -114,27 +113,9 @@ interface MemberSource {
 
     suspend fun deleteConversation(conversationId: String)
 
-    suspend fun hostListings(): List<HostListing>
-
-    suspend fun hostBookings(): List<Booking>
-
-    suspend fun hostRequests(): List<Booking>
-
-    suspend fun approveBooking(bookingId: String): Booking
-
-    suspend fun declineBooking(bookingId: String, reason: String): Booking
-
-    suspend fun guestReviews(bookingId: String): ReviewList
-
-    suspend fun guestReviewSummary(bookingId: String): ReviewSummary
-
     suspend fun reviewsAboutMe(): ReviewList
 
     suspend fun quote(id: String, startsOn: LocalDate, endsOn: LocalDate): Quote? = null
-
-    suspend fun discountTiers(): DiscountTiers
-
-    suspend fun saveDiscountTiers(tiers: DiscountTiers): DiscountTiers
 }
 
 class HttpMemberSource(
@@ -233,38 +214,11 @@ class HttpMemberSource(
     private fun messagePath(conversationId: String, messageId: String): String =
         "${conversationPath(conversationId)}/messages/${encodeSegment(messageId)}"
 
-    override suspend fun hostListings(): List<HostListing> =
-        parseHostListings(api.get("/api/v1/hosting/listings"))
-
-    override suspend fun hostBookings(): List<Booking> = parseBookings(api.get("/api/v1/hosting/bookings"))
-
     override suspend fun reviewsAboutMe(): ReviewList = parseReviewList(api.get("/api/v1/reviews/about-me"))
-
-    override suspend fun hostRequests(): List<Booking> =
-        parseBookings(api.get("/api/v1/hosting/booking-requests"))
-
-    override suspend fun approveBooking(bookingId: String): Booking =
-        parseBooking(api.post("${hostBooking(bookingId)}/approve"))
-
-    override suspend fun declineBooking(bookingId: String, reason: String): Booking =
-        parseBooking(api.post("${hostBooking(bookingId)}/decline", JSONObject().put("reason", reason.trim())))
-
-    override suspend fun guestReviews(bookingId: String): ReviewList =
-        parseReviewList(api.get("${hostBooking(bookingId)}/guest-reviews"))
-
-    override suspend fun guestReviewSummary(bookingId: String): ReviewSummary =
-        parseReviewSummary(api.get("${hostBooking(bookingId)}/guest-reviews/summary"))
 
     override suspend fun quote(id: String, startsOn: LocalDate, endsOn: LocalDate): Quote = parseQuote(
         api.get("/api/v1/listings/${encodeSegment(id)}/quote?starts_on=$startsOn&ends_on=$endsOn"),
     )
-
-    override suspend fun discountTiers(): DiscountTiers = parseDiscountTiers(api.get(DISCOUNT_TIERS_PATH))
-
-    override suspend fun saveDiscountTiers(tiers: DiscountTiers): DiscountTiers =
-        parseDiscountTiers(api.put(DISCOUNT_TIERS_PATH, tiers.body()))
-
-    private fun hostBooking(id: String): String = "/api/v1/hosting/bookings/${encodeSegment(id)}"
 
     private suspend fun <T> orMissing(request: suspend () -> T): T? = try {
         request()

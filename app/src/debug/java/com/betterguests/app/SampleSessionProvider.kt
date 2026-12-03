@@ -4,12 +4,7 @@ import android.content.Context
 import com.betterguests.app.data.Account
 import com.betterguests.app.data.Booking
 import com.betterguests.app.data.BookingStatus
-import com.betterguests.app.data.ReviewSummary
 import com.betterguests.app.data.Conversation
-import com.betterguests.app.data.DiscountTier
-import com.betterguests.app.data.DiscountTiers
-import com.betterguests.app.data.HostListing
-import com.betterguests.app.data.parseHostListings
 import com.betterguests.app.data.MemberSource
 import com.betterguests.app.data.MessagePage
 import com.betterguests.app.data.ProfileEdit
@@ -171,48 +166,6 @@ private class FixtureMemberSource(private val context: Context) : MemberSource {
         parseBookingReviews(read("booking_reviews.json").optJSONObject(bookingId) ?: JSONObject())
 
     override suspend fun booking(id: String): Booking? = bookings().firstOrNull { it.id == id }
-
-    override suspend fun hostListings(): List<HostListing> = parseHostListings(read("host_listings.json"))
-
-    override suspend fun hostBookings(): List<Booking> =
-        parseBookings(read("host_bookings.json")).map { answered[it.id] ?: it }
-
-    private val answered = mutableMapOf<String, Booking>()
-
-    override suspend fun hostRequests(): List<Booking> =
-        hostBookings().filter { it.status == BookingStatus.Requested }
-
-    override suspend fun approveBooking(bookingId: String): Booking = answer(bookingId, BookingStatus.Confirmed)
-
-    override suspend fun declineBooking(bookingId: String, reason: String): Booking =
-        answer(bookingId, BookingStatus.Declined)
-
-    override suspend fun guestReviews(bookingId: String): ReviewList = ReviewList(0, emptyList())
-
-    override suspend fun guestReviewSummary(bookingId: String): ReviewSummary = ReviewSummary("", 0, "")
-
-    private suspend fun answer(bookingId: String, status: BookingStatus): Booking {
-        val updated = hostRequests().first { it.id == bookingId }.copy(status = status)
-        answered[bookingId] = updated
-        return updated
-    }
-
-    private var tiers = DiscountTiers(
-        listOf(
-            DiscountTier("new", "New guests", 0),
-            DiscountTier("good", "Good guests", 5),
-            DiscountTier("great", "Great guests", 10),
-            DiscountTier("top", "Top guests", 15),
-        ),
-    )
-
-    override suspend fun discountTiers(): DiscountTiers = tiers
-
-    override suspend fun saveDiscountTiers(tiers: DiscountTiers): DiscountTiers {
-        delay(SEND_DELAY_MS)
-        this.tiers = tiers
-        return tiers
-    }
 
     override suspend fun tripStay(bookingId: String): TripStay? =
         read("trip_stays.json").optJSONObject(bookingId)?.let(::parseTripStay)?.let {

@@ -186,7 +186,6 @@ fun ThreadScreen(
     onBack: () -> Unit,
     onViewStay: (String) -> Unit,
     onOpenListing: (String) -> Unit,
-    onOpenReservation: (String) -> Unit,
     onNotice: (String) -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
@@ -238,12 +237,7 @@ fun ThreadScreen(
                     onToggle = { peopleOpen = true },
                     onStay = {
                         peopleOpen = false
-                        val booking = conversation.stay?.bookingId
-                        if (conversation.isHost && booking != null) {
-                            onOpenReservation(booking)
-                        } else {
-                            onOpenListing(conversation.listingId)
-                        }
+                        onOpenListing(conversation.listingId)
                     },
                     onPerson = {
                         peopleOpen = false
@@ -280,7 +274,7 @@ fun ThreadScreen(
                         onEarlier = model::loadEarlier,
                         onRetry = { model.retry(it.id) },
                         onReact = model::react,
-                        onViewStay = if (thread.conversation.isHost) onOpenReservation else onViewStay,
+                        onViewStay = if (thread.conversation.isHost) ({ _ -> }) else onViewStay,
                         onNotice = onNotice,
                     )
                     Composer(

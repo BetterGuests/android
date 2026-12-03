@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.betterguests.app.R
 import com.betterguests.app.data.Account
-import com.betterguests.app.data.HostListing
 import com.betterguests.app.data.ProfileEdit
 import com.betterguests.app.data.Review
 import com.betterguests.ui.BGRadius
@@ -71,8 +70,6 @@ fun ProfileScreen(
     onSignOut: () -> Unit,
     onUnavailable: (String) -> Unit,
     onFindStay: () -> Unit,
-    onOpenHosting: (() -> Unit)?,
-    onOpenStay: (String) -> Unit,
     onOpenPage: (String) -> Unit,
     debugControls: @Composable () -> Unit,
 ) {
@@ -96,9 +93,7 @@ fun ProfileScreen(
             Stamps(data, onFindStay)
             if (load is Load.Loading) ProfileSectionsSkeleton()
             Reviews(data)
-            Listings(data, onOpenStay) { onUnavailable("Listing a place is not in the app yet.") }
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                onOpenHosting?.let { BGRow("Hosting", onClick = it) }
                 AboutRows(onOpenPage)
                 BGButton("Sign out", onSignOut, variant = BGButtonVariant.Ghost, size = BGButtonSize.Md)
                 debugControls()
@@ -320,43 +315,3 @@ private fun ReviewTile(review: Review) {
     }
 }
 
-@Composable
-private fun Listings(data: ProfileData?, onOpenStay: (String) -> Unit, onList: () -> Unit) {
-    val owned = data?.listings ?: return
-    val listings: List<HostListing> = owned.filter { it.published }
-    if (listings.isEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            SectionTitle("My listings")
-            EmptyState(
-                R.drawable.empty_house,
-                "No listings yet",
-                actionLabel = "List your place",
-                onAction = onList,
-            )
-        }
-        return
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SectionTitle("My listings")
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            listings.forEach { listing ->
-                val cover = data?.covers?.get(listing.id)
-                val opens = cover != null
-                Column(
-                    Modifier
-                        .width(200.dp)
-                        .clip(RoundedCornerShape(topStart = BGRadius.card, topEnd = BGRadius.card))
-                        .clickable(enabled = opens, role = Role.Button) { onOpenStay(listing.id) },
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    RemotePhoto(cover, Modifier.size(200.dp, 190.dp).clip(RoundedCornerShape(BGRadius.card)))
-                    Text(listing.title, style = type(15.sp, weight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(listing.city, style = type(13.sp, BG.colors.ink2), maxLines = 1)
-                }
-            }
-        }
-    }
-}

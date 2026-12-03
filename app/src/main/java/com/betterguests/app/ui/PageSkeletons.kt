@@ -169,49 +169,6 @@ fun ReservationSkeleton() {
 }
 
 @Composable
-fun HostRequestsSkeleton() {
-    Column(Modifier.loading("Loading booking requests"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column {
-            SkeletonText(22.dp)
-            SkeletonText(22.dp, 170.dp)
-        }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier
-                    .widthIn(max = 420.dp)
-                    .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 12.dp)
-                    .restingPanel(actionShape)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                SkeletonText(31.dp, 170.dp)
-                SkeletonText(18.dp, 120.dp)
-                SkeletonText(17.dp, 140.dp)
-                SkeletonText(18.dp, 130.dp)
-                SkeletonText(23.dp, 160.dp)
-                SkeletonText(18.dp, 110.dp)
-                Row(
-                    Modifier.padding(top = 14.dp, bottom = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    repeat(2) { SkeletonPill(48.dp, modifier = Modifier.weight(1f)) }
-                }
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    SkeletonText(17.dp, 220.dp)
-                }
-                SkeletonText(18.dp, 48.dp, Modifier.padding(start = 4.dp, top = 17.dp, bottom = 9.dp))
-                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(64.dp, 32.dp).forEach {
-                        SkeletonText(20.dp, it, Modifier.padding(horizontal = 20.dp, vertical = 14.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun ConversationRowSkeleton() {
     Row(
         Modifier

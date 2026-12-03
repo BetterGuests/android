@@ -9,9 +9,7 @@ import com.betterguests.app.data.PendingReview
 import com.betterguests.app.data.Conversation
 import com.betterguests.app.data.GeoPoint
 import com.betterguests.app.data.BookingStatus
-import com.betterguests.app.data.HostListing
 import com.betterguests.app.data.ReviewList
-import com.betterguests.app.data.HostOverview
 import com.betterguests.app.data.MemberSource
 import com.betterguests.app.data.MessagePage
 import com.betterguests.app.data.Stay
@@ -122,24 +120,16 @@ suspend fun loadTrips(member: MemberSource, stays: StaysSource): TripList = coro
 data class ProfileData(
     val trips: List<Booking>?,
     val reviews: ReviewList?,
-    val listings: List<HostListing>?,
-    val covers: Map<String, String>,
 )
 
 suspend fun loadProfile(member: MemberSource, stays: StaysSource): ProfileData = coroutineScope {
     val bookings = async { optional { member.bookings() } }
     val reviews = async { optional { member.reviewsAboutMe() } }
-    val listings = async { optional { member.hostListings() } }
-    val publicStays = async { optional { stays.stays() }.orEmpty() }
     ProfileData(
         trips = bookings.await()
             ?.filter { !it.isHost && it.status == BookingStatus.Completed }
             ?.sortedByDescending { it.endsOn },
         reviews = reviews.await(),
-        listings = listings.await(),
-        covers = publicStays.await()
-            .mapNotNull { stay -> stay.cardPhotos.firstOrNull()?.let { stay.id to it } }
-            .toMap(),
     )
 }
 
@@ -206,26 +196,6 @@ suspend fun loadThread(member: MemberSource, stays: StaysSource, id: String): Th
     val conversation = member.conversation(id) ?: return null
     val cover = optional { stays.stay(conversation.listingId) }?.cardPhotos?.firstOrNull()
     return Thread(conversation, member.messages(id), cover)
-}
-
-data class Hosting(val overview: HostOverview, val covers: Map<String, String>)
-
-suspend fun loadHosting(member: MemberSource, stays: StaysSource): Hosting = coroutineScope {
-    val published = async { optional { stays.stays() }.orEmpty() }
-    val listings = async { member.hostListings() }
-    val bookings = member.hostBookings()
-    val overview = HostOverview(listings.await(), bookings)
-    val covers = published.await()
-        .mapNotNull { stay -> stay.cardPhotos.firstOrNull()?.let { stay.id to it } }
-        .toMap()
-    Hosting(overview, covers)
-}
-
-data class Reservation(val booking: Booking, val stay: TripStay?)
-
-suspend fun loadReservation(member: MemberSource, id: String): Reservation? {
-    val booking = member.hostBookings().firstOrNull { it.id == id } ?: return null
-    return Reservation(booking, optional { member.tripStay(id) })
 }
 
 suspend fun loadBooking(stays: StaysSource, id: String): BookingPage? {
