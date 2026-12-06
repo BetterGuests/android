@@ -65,6 +65,8 @@ import com.betterguests.app.data.googleMapsUrl
 import com.betterguests.app.data.routeGeoJson
 import com.betterguests.app.data.routeMidpoint
 import com.betterguests.ui.BG
+import com.betterguests.ui.BGTheme
+import com.betterguests.ui.BGLightColors
 import com.betterguests.ui.BGBrandLoader
 import com.betterguests.ui.BGCloseButton
 import com.betterguests.ui.BGCloseSize
@@ -268,38 +270,41 @@ private fun SearchField(
     onSubmit: () -> Unit,
     onClear: () -> Unit,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .background(BG.colors.sunken, CircleShape)
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BGIcon(BGGlyph.Search, size = 18.dp, color = BG.colors.ink2)
-        BasicTextField(
-            value,
-            onChange,
-            modifier = Modifier.weight(1f).semantics { contentDescription = placeholder },
-            textStyle = type(16.sp),
-            singleLine = true,
-            cursorBrush = SolidColor(BG.colors.ink),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-            decorationBox = { field ->
-                if (value.isEmpty()) {
-                    Text(
-                        placeholder,
-                        style = type(16.sp, BG.colors.ink2),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                field()
-            },
-        )
-        if (value.isNotEmpty()) BGCloseButton(onClear, label = "Clear search", size = BGCloseSize.Sm)
+    val fill = if (BG.colors.isDark) BGLightColors.card else BG.colors.sunken
+    BGTheme(darkTheme = false, fonts = BG.fonts) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .background(fill, CircleShape)
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BGIcon(BGGlyph.Search, size = 18.dp, color = BG.colors.ink2)
+            BasicTextField(
+                value,
+                onChange,
+                modifier = Modifier.weight(1f).semantics { contentDescription = placeholder },
+                textStyle = type(16.sp),
+                singleLine = true,
+                cursorBrush = SolidColor(BG.colors.ink),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
+                decorationBox = { field ->
+                    if (value.isEmpty()) {
+                        Text(
+                            placeholder,
+                            style = type(16.sp, BG.colors.ink2),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    field()
+                },
+            )
+            if (value.isNotEmpty()) BGCloseButton(onClear, label = "Clear search", size = BGCloseSize.Sm)
+        }
     }
 }
 

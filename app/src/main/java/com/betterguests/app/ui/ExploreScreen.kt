@@ -57,6 +57,7 @@ import com.betterguests.ui.BGButtonSize
 import com.betterguests.ui.BGButtonVariant
 import com.betterguests.ui.BGGlyph
 import com.betterguests.ui.BGIcon
+import com.betterguests.ui.BGLightColors
 import com.betterguests.ui.bgNewsreader
 import com.betterguests.ui.BGListingCard
 import com.betterguests.ui.BGRowSkeleton
@@ -301,14 +302,14 @@ private fun SearchPill(label: String, onClick: () -> Unit, modifier: Modifier = 
             .height(56.dp)
             .shadow(6.dp, pill)
             .clip(pill)
-            .background(BG.colors.card)
+            .background(BGLightColors.card)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BGIcon(BGGlyph.Search)
-        Text(label, style = type(15.sp, weight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BGIcon(BGGlyph.Search, color = BGLightColors.ink)
+        Text(label, style = type(15.sp, BGLightColors.ink, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
