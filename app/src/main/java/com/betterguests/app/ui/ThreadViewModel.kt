@@ -6,6 +6,7 @@ import com.betterguests.app.data.ChatMessage
 import com.betterguests.app.data.Delivery
 import com.betterguests.app.data.MAX_MESSAGE_LENGTH
 import com.betterguests.app.data.MemberSource
+import com.betterguests.app.data.ReportRequest
 import com.betterguests.app.data.MessagePage
 import com.betterguests.app.data.OutgoingMessage
 import com.betterguests.app.data.RealtimeFrame
@@ -77,6 +78,8 @@ class ThreadViewModel(
 ) : ViewModel(), MessageStore {
     private val mutableState = MutableStateFlow(ThreadState(draft = drafts[draftKey].orEmpty()))
     val state: StateFlow<ThreadState> = mutableState
+
+    suspend fun fileReport(request: ReportRequest) = member.fileReport(request)
 
     private val outbox = mutableMapOf<String, OutgoingMessage>()
     private val deleting = mutableSetOf<String>()

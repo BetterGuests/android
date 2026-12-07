@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,6 +122,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.betterguests.app.data.Delivery
 import com.betterguests.app.data.MessagePage
 import com.betterguests.app.data.ReactionGroup
+import com.betterguests.app.data.ReportSubject
+import com.betterguests.app.data.reportTarget
 import com.betterguests.app.data.Realtime
 import com.betterguests.app.data.groupReactions
 import kotlinx.coroutines.delay
@@ -192,6 +195,7 @@ fun ThreadScreen(
     val connected by realtime.connected.collectAsStateWithLifecycle()
     val thread = state.thread
     var peopleOpen by remember { mutableStateOf(false) }
+    var reporting by rememberSaveable { mutableStateOf(false) }
     var screenOrigin by remember { mutableStateOf(Offset.Zero) }
     var peopleBounds by remember { mutableStateOf(Rect.Zero) }
     BackHandler(enabled = peopleOpen) { peopleOpen = false }
@@ -200,6 +204,14 @@ fun ThreadScreen(
     BGErrorToast(toast)
     OneShotErrorToast(state.problem, model::problemShown)
     val composerFocus = remember { FocusRequester() }
+    val reported = thread?.conversation
+    if (reporting && reported != null) {
+        ReportSheet(
+            ReportSubject.OfConversation(reported.id, reported.reportTarget()),
+            onSend = model::fileReport,
+            onClose = { reporting = false },
+        )
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     LifecycleStartEffect(model) {
@@ -229,7 +241,7 @@ fun ThreadScreen(
                 .navigationBarsPadding()
                 .imePadding(),
         ) {
-            ThreadHeader(thread?.conversation, onBack, onNotice) { conversation ->
+            ThreadHeader(thread?.conversation, onBack, onReport = { reporting = true }) { conversation ->
                 ConversationPeople(
                     conversation,
                     thread?.cover,
@@ -333,7 +345,7 @@ private fun Reconnecting(modifier: Modifier) {
 private fun ThreadHeader(
     conversation: Conversation?,
     onBack: () -> Unit,
-    onUnavailable: (String) -> Unit,
+    onReport: () -> Unit,
     people: @Composable (Conversation) -> Unit,
 ) {
     Row(
@@ -357,8 +369,8 @@ private fun ThreadHeader(
                 Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .clickable(role = Role.Button) { onUnavailable("Reporting isn't in the app yet.") }
-                    .semantics { contentDescription = "More options" },
+                    .clickable(role = Role.Button, onClick = onReport)
+                    .semantics { contentDescription = "Report ${conversation.counterpartyName}" },
                 Alignment.Center,
             ) {
                 Text("•••", style = type(14.sp, weight = FontWeight.SemiBold))

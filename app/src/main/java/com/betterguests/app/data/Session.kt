@@ -119,6 +119,8 @@ interface MemberSource {
 
     suspend fun sendFeedback(request: FeedbackRequest) {}
 
+    suspend fun fileReport(request: ReportRequest) {}
+
     suspend fun quote(id: String, startsOn: LocalDate, endsOn: LocalDate): Quote? = null
 }
 
@@ -203,6 +205,10 @@ class HttpMemberSource(
 
     override suspend fun sendFeedback(request: FeedbackRequest) {
         api.post("/api/v1/feedback", request.toJson())
+    }
+
+    override suspend fun fileReport(request: ReportRequest) {
+        api.post("/api/v1/reports", request.toJson())
     }
 
     override suspend fun markRead(conversationId: String) {
