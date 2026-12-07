@@ -73,6 +73,7 @@ fun ProfileScreen(
     onUnavailable: (String) -> Unit,
     onFindStay: () -> Unit,
     onOpenPage: (String) -> Unit,
+    onVerifyId: (() -> Unit)?,
     debugControls: @Composable () -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -97,6 +98,7 @@ fun ProfileScreen(
             if (load is Load.Loading) ProfileSectionsSkeleton()
             Reviews(data)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                onVerifyId?.let { BGRow(if (account.verified) "Update your ID" else "Verify your ID", onClick = it) }
                 AboutRows(onOpenPage, onFeedback = { givingFeedback = true })
                 BGButton("Sign out", onSignOut, variant = BGButtonVariant.Ghost, size = BGButtonSize.Md)
                 debugControls()

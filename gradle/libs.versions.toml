@@ -11,9 +11,12 @@ clerk = "1.5.0"
 haze = "2.1.0"
 maplibre = "13.7.1"
 junit = "4.13.2"
+camerax = "1.7.0"
 orgJson = "20250517"
 
 [libraries]
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 maplibre = { module = "org.maplibre.gl:android-sdk", version.ref = "maplibre" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }

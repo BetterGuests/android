@@ -51,6 +51,7 @@ import com.betterguests.app.DebugTools
 import com.betterguests.app.data.StaysSource
 import com.betterguests.app.data.WishlistState
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import com.betterguests.ui.BG
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -69,6 +70,7 @@ private const val WEB_ROUTE = "web/{slug}"
 private const val GALLERY_ROUTE = "gallery"
 private const val AUTH_ROUTE = "auth"
 private const val SAVED_ROUTE = "saved/{id}"
+private const val ID_ROUTE = "verify-id"
 
 @Composable
 fun AppShell(
@@ -341,8 +343,24 @@ fun AppShell(
                         onUnavailable = notify,
                         onFindStay = findStay,
                         onOpenPage = openPage,
+                        onVerifyId = member.member.identity?.let { { navigation.navigate(ID_ROUTE) } },
                         debugControls = controls,
                     )
+                }
+            }
+            composable(ID_ROUTE) {
+                MembersOnly(session, SignInPrompt.Profile, signIn) { member ->
+                    member.member.identity?.let { identity ->
+                        IdScreen(
+                            viewModel(key = "id-${member.account.id}") {
+                                IdViewModel(identity, updating = member.account.verified)
+                            },
+                            onClose = {
+                                scope.launch { sessions.refreshVerification() }
+                                navigation.popBackStack(ID_ROUTE, inclusive = true)
+                            },
+                        )
+                    }
                 }
             }
             composable(Tab.Wishlists.route) {

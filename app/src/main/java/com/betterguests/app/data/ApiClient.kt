@@ -42,6 +42,11 @@ private enum class Method(val isWrite: Boolean) {
 
 private class HttpReply(val status: Int, val text: String)
 
+private class Payload(val contentType: String?, val bytes: ByteArray)
+
+private fun payload(body: JSONObject?): Payload =
+    if (body == null) Payload(null, ByteArray(0)) else Payload("application/json", body.toString().toByteArray(Charsets.UTF_8))
+
 class ApiClient(baseUrl: String, private val token: (suspend () -> String?)? = null) {
     private val base = baseUrl.trimEnd('/')
 
@@ -55,6 +60,11 @@ class ApiClient(baseUrl: String, private val token: (suspend () -> String?)? = n
     suspend fun put(path: String, body: JSONObject? = null): JSONObject = write(Method.PUT, path, body)
 
     suspend fun patch(path: String, body: JSONObject? = null): JSONObject = write(Method.PATCH, path, body)
+
+    suspend fun postBytes(path: String, contentType: String, bytes: ByteArray): JSONObject {
+        val reply = send(Method.POST, path, Payload(contentType, bytes))
+        return if (reply.text.isBlank()) JSONObject() else readJson(reply.text)
+    }
 
     suspend fun delete(path: String) {
         send(Method.DELETE, path)
@@ -87,11 +97,11 @@ class ApiClient(baseUrl: String, private val token: (suspend () -> String?)? = n
     }
 
     private suspend fun write(method: Method, path: String, body: JSONObject?): JSONObject {
-        val reply = send(method, path, body)
+        val reply = send(method, path, payload(body))
         return if (reply.text.isBlank()) JSONObject() else readJson(reply.text)
     }
 
-    private suspend fun send(method: Method, path: String, body: JSONObject? = null): HttpReply =
+    private suspend fun send(method: Method, path: String, body: Payload = payload(null)): HttpReply =
         withContext(Dispatchers.IO) {
             if (base.isEmpty()) throw ApiException(ApiException.UNREACHABLE, NO_SERVER)
             val bearer = token?.invoke()
@@ -104,7 +114,7 @@ class ApiClient(baseUrl: String, private val token: (suspend () -> String?)? = n
             reply
         }
 
-    private fun exchange(method: Method, path: String, body: JSONObject?, bearer: String?): HttpReply {
+    private fun exchange(method: Method, path: String, body: Payload, bearer: String?): HttpReply {
         val connection = URL(base + path).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method.name
@@ -121,12 +131,11 @@ class ApiClient(baseUrl: String, private val token: (suspend () -> String?)? = n
         }
     }
 
-    private fun HttpURLConnection.upload(body: JSONObject?) {
-        val bytes = body?.toString()?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
-        if (body != null) setRequestProperty("Content-Type", "application/json")
+    private fun HttpURLConnection.upload(body: Payload) {
+        body.contentType?.let { setRequestProperty("Content-Type", it) }
         doOutput = true
-        setFixedLengthStreamingMode(bytes.size)
-        outputStream.use { it.write(bytes) }
+        setFixedLengthStreamingMode(body.bytes.size)
+        outputStream.use { it.write(body.bytes) }
     }
 
     private fun refusal(reply: HttpReply): ApiException {

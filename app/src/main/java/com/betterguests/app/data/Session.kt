@@ -55,6 +55,8 @@ interface SessionProvider {
 
     fun signOut()
 
+    suspend fun refreshVerification() = Unit
+
     suspend fun saveProfile(edit: ProfileEdit): Unit = throw IOException("Profile changes aren't available.")
 }
 
@@ -68,6 +70,8 @@ object SignedOutSessionProvider : SessionProvider {
 
 interface MemberSource {
     val realtime: Realtime get() = SilentRealtime
+
+    val identity: IdentityGateway? get() = null
 
     val wishlists: WishlistGateway get() = NoWishlists
 
@@ -131,6 +135,8 @@ class HttpMemberSource(
     override val realtime: Realtime = SilentRealtime,
 ) : MemberSource {
     override val wishlists: WishlistGateway = HttpWishlistGateway(api)
+
+    override val identity: IdentityGateway = HttpIdentityGateway(api)
 
     override suspend fun listingDiscounts(): Map<String, Int> =
         parseListingDiscounts(api.get("/api/v1/guest/listing-discounts"))

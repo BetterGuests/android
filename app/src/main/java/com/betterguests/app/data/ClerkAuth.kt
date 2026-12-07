@@ -80,6 +80,11 @@ class ClerkSessionProvider(context: Context, baseUrl: String) : SessionProvider 
         scope.launch { Clerk.auth.signOut() }
     }
 
+    override suspend fun refreshVerification() {
+        val id = Clerk.userFlow.value?.id ?: return
+        verifiedUserId.value = id.takeIf { isVerified() }
+    }
+
     override suspend fun saveProfile(edit: ProfileEdit) {
         val current = Clerk.userFlow.value ?: throw AuthFailure(null)
         val clean = edit.cleaned()
