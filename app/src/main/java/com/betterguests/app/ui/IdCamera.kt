@@ -17,38 +17,49 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -56,8 +67,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.betterguests.app.data.ID_SAMPLE_MARGIN
@@ -74,20 +83,34 @@ import com.betterguests.app.data.photoProblems
 import com.betterguests.ui.BG
 import com.betterguests.ui.BGButton
 import com.betterguests.ui.BGButtonVariant
+import com.betterguests.ui.BGCloseButton
+import com.betterguests.ui.BGMotion
 import com.betterguests.ui.BGRadius
-import com.betterguests.ui.BGTopBar
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import java.util.concurrent.Executors
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+private const val HINT_TINT_ALPHA = 0.38f
+private val HINT_GAP = 16.dp
+private val HINT_EDGE = 8.dp
 private const val SAMPLE_WIDTH = 320
 private const val SAMPLE_EVERY_MS = 160L
 private const val SETTLE_MS = 900L
 private const val CROP_MARGIN = 0.08f
+private const val CAPTURED_HOLD_MS = 700L
+private const val CAPTURED_HINT = "Got it"
 private const val CHECK_EDGE = 2400
 private const val PHOTO_FAILED = "We couldn’t take that photo. Try again."
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IdCamera(side: IdSide, onClose: () -> Unit, onUse: (Bitmap) -> Unit) {
     val context = LocalContext.current
@@ -98,126 +121,173 @@ fun IdCamera(side: IdSide, onClose: () -> Unit, onUse: (Bitmap) -> Unit) {
     }
     var denied by remember { mutableStateOf(false) }
     var taken by remember { mutableStateOf<Bitmap?>(null) }
-    var hint by remember { mutableStateOf(IdAutoCapture(side).hint) }
-    var locked by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf(IdScanStatus(IdAutoCapture(side).hint)) }
     var shutter by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val backdrop = rememberHazeState()
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         allowed = granted
         denied = !granted
     }
     LaunchedEffect(Unit) { if (!allowed) permission.launch(Manifest.permission.CAMERA) }
-    DarkSystemIconsOnLightGround()
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    fun dismiss(then: () -> Unit) {
+        scope.launch { sheet.hide() }.invokeOnCompletion { then() }
+    }
 
-    Column(
-        Modifier.fillMaxSize().background(BG.colors.ground).safeDrawingPadding().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        modifier = Modifier.statusBarsPadding(),
+        sheetState = sheet,
+        containerColor = BG.colors.card,
+        shape = RoundedCornerShape(topStart = BGRadius.sheet, topEnd = BGRadius.sheet),
+        dragHandle = { SheetPill() },
     ) {
-        BGTopBar(title = side.title, heading = true, onBack = onClose, close = true)
-        Box(
-            Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(BGRadius.card)).background(Color.Black),
+        Column(
+            Modifier.fillMaxSize().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Box(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                Text(
+                    side.title,
+                    style = type(18.sp, weight = FontWeight.SemiBold).copy(textAlign = TextAlign.Center),
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 52.dp).semantics { heading() },
+                )
+                BGCloseButton({ dismiss(onClose) }, Modifier.align(Alignment.CenterEnd))
+            }
+            BoxWithConstraints(
+                Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(BGRadius.card)).background(Color.Black),
+            ) {
+                val guideBottom = idGuide(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), side)
+                    .let { it.y + it.height }
+                val photo = taken
+                if (photo != null) {
+                    TakenPhoto(photo, "Your ${side.label.lowercase()} photo")
+                } else if (allowed) {
+                    IdViewfinder(
+                        side,
+                        onReady = { shutter = it },
+                        onStatus = { status = it },
+                        onPhoto = { taken = it },
+                        modifier = Modifier.hazeSource(backdrop),
+                    )
+                    IdScanOverlay(side, status.locked, status.captured)
+                    ScanHint(
+                        status.hint,
+                        backdrop,
+                        Modifier.align(Alignment.TopCenter).padding(horizontal = 16.dp).belowOutline(guideBottom),
+                    )
+                }
+            }
             val photo = taken
             if (photo != null) {
-                Image(
-                    photo.asImageBitmap(),
-                    "Your ${side.label.lowercase()} photo",
-                    Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit,
-                )
-            } else if (allowed) {
-                IdViewfinder(
-                    side,
-                    onReady = { shutter = it },
-                    onSighting = { text, steady ->
-                        hint = text
-                        locked = steady
+                BGButton("Use this photo", { dismiss { onUse(photo) } }, variant = BGButtonVariant.Accent, fullWidth = true)
+                BGButton(
+                    "Retake",
+                    {
+                        taken = null
+                        status = IdScanStatus(IdAutoCapture(side).hint)
                     },
-                    onPhoto = { taken = it },
+                    variant = BGButtonVariant.Secondary,
+                    fullWidth = true,
                 )
-                GuideOutline(side, locked)
+            } else if (denied) {
+                Text("Allow the camera in Settings, or choose a photo instead.", style = type(15.sp))
+                BGButton(
+                    "Open Settings",
+                    {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                .setData(Uri.fromParts("package", context.packageName, null)),
+                        )
+                    },
+                    variant = BGButtonVariant.Accent,
+                    fullWidth = true,
+                )
+            } else {
+                BGButton(
+                    "Take photo",
+                    { shutter?.invoke() },
+                    variant = BGButtonVariant.Accent,
+                    enabled = shutter != null,
+                    fullWidth = true,
+                )
             }
         }
-        val photo = taken
-        if (photo != null) {
-            BGButton("Use this photo", { onUse(photo) }, variant = BGButtonVariant.Accent, fullWidth = true)
-            BGButton(
-                "Retake",
-                {
-                    taken = null
-                    locked = false
-                },
-                variant = BGButtonVariant.Secondary,
-                fullWidth = true,
-            )
-        } else if (denied) {
-            Text("Allow the camera in Settings, or choose a photo instead.", style = type(15.sp))
-            BGButton(
-                "Open Settings",
-                {
-                    context.startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                            .setData(Uri.fromParts("package", context.packageName, null)),
-                    )
-                },
-                variant = BGButtonVariant.Accent,
-                fullWidth = true,
-            )
-        } else {
-            Text(
-                hint,
-                style = type(15.sp, weight = FontWeight.Medium).copy(textAlign = TextAlign.Center),
-                modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            BGButton(
-                "Take photo",
-                { shutter?.invoke() },
-                variant = BGButtonVariant.Accent,
-                enabled = shutter != null,
-                fullWidth = true,
-            )
-        }
     }
 }
 
-@Composable
-private fun DarkSystemIconsOnLightGround() {
-    val view = LocalView.current
-    val light = !BG.colors.isDark
-    SideEffect {
-        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
-        val controller = WindowCompat.getInsetsController(window, view)
-        controller.isAppearanceLightStatusBars = light
-        controller.isAppearanceLightNavigationBars = light
-    }
+private fun Modifier.belowOutline(outlineBottom: Float) = layout { measurable, constraints ->
+    val hint = measurable.measure(constraints.copy(minHeight = 0))
+    val wanted = outlineBottom.roundToInt() + HINT_GAP.roundToPx()
+    val lowest = constraints.maxHeight - hint.height - HINT_EDGE.roundToPx()
+    layout(hint.width, constraints.maxHeight) { hint.place(0, min(wanted, lowest)) }
 }
 
 @Composable
-private fun GuideOutline(side: IdSide, locked: Boolean) {
-    val color = if (locked) BG.colors.accent else Color.White
-    Canvas(Modifier.fillMaxSize()) {
-        val guide = idGuide(size.width, size.height, side)
-        val corner = if (side == IdSide.Selfie) guide.width / 2 else 12.dp.toPx()
-        drawRoundRect(
-            color,
-            Offset(guide.x, guide.y),
-            Size(guide.width, guide.height),
-            CornerRadius(corner, corner),
-            style = Stroke(3.dp.toPx()),
+private fun TakenPhoto(photo: Bitmap, description: String) {
+    val still = rememberStillMotion()
+    val settle = remember(photo) { Animatable(if (still) 1f else 0f) }
+    LaunchedEffect(photo) { settle.animateTo(1f, tween(BGMotion.CARD_MS * 2, easing = BGMotion.cardEasing)) }
+    Image(
+        photo.asImageBitmap(),
+        description,
+        Modifier.fillMaxSize().graphicsLayer {
+            val zoom = 1.08f - 0.08f * settle.value
+            scaleX = zoom
+            scaleY = zoom
+        },
+        contentScale = ContentScale.Fit,
+    )
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - settle.value }.background(Color.White))
+}
+
+@Composable
+private fun ScanHint(hint: String, backdrop: HazeState, modifier: Modifier = Modifier) {
+    val still = rememberStillMotion()
+    val pill = CircleShape
+    val frost = GlassStyle {
+        tint(Color.Black.copy(alpha = HINT_TINT_ALPHA))
+        shape(pill)
+    }
+    AnimatedContent(
+        hint,
+        modifier
+            .clip(pill)
+            .hazeGlass(input = HazeInput.Sources(backdrop), style = frost)
+            .background(Color.Black.copy(alpha = HINT_TINT_ALPHA))
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        transitionSpec = {
+            val rise = if (still) 0 else 1
+            (fadeIn(tween(BGMotion.CARD_MS)) + slideInVertically { rise * it / 2 }) togetherWith
+                fadeOut(tween(BGMotion.HOVER_MS))
+        },
+        contentAlignment = Alignment.Center,
+        label = "idHint",
+    ) { text ->
+        Text(
+            text,
+            style = type(15.sp, Color.White, FontWeight.Medium).copy(textAlign = TextAlign.Center),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
         )
     }
 }
 
+private data class IdScanStatus(val hint: String, val locked: Boolean = false, val captured: Boolean = false)
+
 private class Shooter(
     private val side: IdSide,
     private val controller: LifecycleCameraController,
-    private val onSighting: (String, Boolean) -> Unit,
+    private val onStatus: (IdScanStatus) -> Unit,
     private val onPhoto: (Bitmap) -> Unit,
     private val post: (() -> Unit) -> Unit,
+    private val hold: (() -> Unit) -> Unit,
 ) {
     val worker = Executors.newSingleThreadExecutor()
     private val rules = IdAutoCapture(side)
     private val armedAt = SystemClock.elapsedRealtime() + SETTLE_MS
     private var sampledAt = 0L
+    @Volatile private var rejected: String? = null
     @Volatile private var busy = false
     @Volatile private var closed = false
 
@@ -227,10 +297,14 @@ private class Shooter(
             if (busy || closed || now < armedAt || now - sampledAt < SAMPLE_EVERY_MS) return
             sampledAt = now
             val ready = rules.see(sample(it, side))
-            val hint = rules.hint
-            val steady = rules.sighting == IdSighting.Steady
+            val status = if (ready) {
+                IdScanStatus("Hold still", locked = true)
+            } else {
+                if (rules.sighting == IdSighting.Searching || rules.sighting == IdSighting.Dark) rejected = null
+                IdScanStatus(rejected ?: rules.hint, rules.sighting == IdSighting.Steady)
+            }
             post {
-                onSighting(hint, steady)
+                onStatus(status)
                 if (ready) shoot(automatic = true)
             }
         }
@@ -250,7 +324,7 @@ private class Shooter(
                             closed -> Unit
                             photo == null -> refuse(PHOTO_FAILED)
                             problems.isNotEmpty() -> refuse(idPhotoTips(problems, side).firstOrNull() ?: PHOTO_FAILED)
-                            else -> onPhoto(photo)
+                            else -> reveal(photo)
                         }
                     }
                 }
@@ -269,9 +343,15 @@ private class Shooter(
         worker.shutdown()
     }
 
+    private fun reveal(photo: Bitmap) {
+        onStatus(IdScanStatus(CAPTURED_HINT, locked = true, captured = true))
+        hold { if (!closed) onPhoto(photo) }
+    }
+
     private fun refuse(reason: String) {
+        rejected = reason
         busy = false
-        onSighting(reason, false)
+        onStatus(IdScanStatus(reason))
     }
 }
 
@@ -279,8 +359,9 @@ private class Shooter(
 private fun IdViewfinder(
     side: IdSide,
     onReady: ((() -> Unit)?) -> Unit,
-    onSighting: (String, Boolean) -> Unit,
+    onStatus: (IdScanStatus) -> Unit,
     onPhoto: (Bitmap) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -290,13 +371,20 @@ private fun IdViewfinder(
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
-    AndroidView({ preview }, Modifier.fillMaxSize())
+    AndroidView({ preview }, modifier.fillMaxSize())
     DisposableEffect(side, owner) {
         val controller = LifecycleCameraController(context)
         controller.cameraSelector =
             if (side == IdSide.Selfie) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         controller.setEnabledUseCases(CameraController.IMAGE_CAPTURE or CameraController.IMAGE_ANALYSIS)
-        val shooter = Shooter(side, controller, onSighting, onPhoto) { preview.post(it) }
+        val shooter = Shooter(
+            side,
+            controller,
+            onStatus,
+            onPhoto,
+            post = { preview.post(it) },
+            hold = { preview.postDelayed(it, CAPTURED_HOLD_MS) },
+        )
         controller.setImageAnalysisAnalyzer(shooter.worker, shooter::analyze)
         controller.bindToLifecycle(owner)
         preview.controller = controller
