@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.betterguests.app.R
 import com.betterguests.app.data.Account
+import com.betterguests.app.data.FeedbackRequest
 import com.betterguests.app.data.ProfileEdit
 import com.betterguests.app.data.Review
 import com.betterguests.ui.BGRadius
@@ -67,6 +68,7 @@ fun ProfileScreen(
     account: Account,
     model: LoadViewModel<ProfileData>,
     onSave: suspend (ProfileEdit) -> Unit,
+    onSendFeedback: suspend (FeedbackRequest) -> Unit,
     onSignOut: () -> Unit,
     onUnavailable: (String) -> Unit,
     onFindStay: () -> Unit,
@@ -74,6 +76,7 @@ fun ProfileScreen(
     debugControls: @Composable () -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
+    var givingFeedback by rememberSaveable { mutableStateOf(false) }
     val load by model.state.collectAsStateWithLifecycle()
     val data = (load as? Load.Ready)?.value
     val scroll = rememberScrollState()
@@ -94,7 +97,7 @@ fun ProfileScreen(
             if (load is Load.Loading) ProfileSectionsSkeleton()
             Reviews(data)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AboutRows(onOpenPage)
+                AboutRows(onOpenPage, onFeedback = { givingFeedback = true })
                 BGButton("Sign out", onSignOut, variant = BGButtonVariant.Ghost, size = BGButtonSize.Md)
                 debugControls()
             }
@@ -104,6 +107,9 @@ fun ProfileScreen(
 
     if (editing) {
         EditProfileSheet(account, onSave, onUnavailable, onClose = { editing = false })
+    }
+    if (givingFeedback) {
+        FeedbackSheet(onSend = onSendFeedback, onClose = { givingFeedback = false }, page = "/app/profile")
     }
 }
 

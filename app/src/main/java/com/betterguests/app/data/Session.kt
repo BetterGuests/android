@@ -117,6 +117,8 @@ interface MemberSource {
 
     suspend fun reviewsAboutMe(): ReviewList
 
+    suspend fun sendFeedback(request: FeedbackRequest) {}
+
     suspend fun quote(id: String, startsOn: LocalDate, endsOn: LocalDate): Quote? = null
 }
 
@@ -197,6 +199,10 @@ class HttpMemberSource(
 
     override suspend fun pinConversation(conversationId: String, pinned: Boolean) {
         api.put("${conversationPath(conversationId)}/pin", JSONObject().put("pinned", pinned))
+    }
+
+    override suspend fun sendFeedback(request: FeedbackRequest) {
+        api.post("/api/v1/feedback", request.toJson())
     }
 
     override suspend fun markRead(conversationId: String) {

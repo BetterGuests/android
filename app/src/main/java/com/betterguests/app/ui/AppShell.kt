@@ -336,6 +336,7 @@ fun AppShell(
                         member.account,
                         profile,
                         onSave = sessions::saveProfile,
+                        onSendFeedback = member.member::sendFeedback,
                         onSignOut = sessions::signOut,
                         onUnavailable = notify,
                         onFindStay = findStay,

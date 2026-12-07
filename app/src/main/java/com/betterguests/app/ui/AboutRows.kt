@@ -7,8 +7,9 @@ import androidx.compose.ui.Modifier
 import com.betterguests.ui.BGRow
 
 @Composable
-fun AboutRows(onPage: (String) -> Unit) {
+fun AboutRows(onPage: (String) -> Unit, onFeedback: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth()) {
+        onFeedback?.let { BGRow("Send feedback or report a bug", onClick = it) }
         BGRow("Help center", onClick = { onPage("help") })
         BGRow("Trust and safety", onClick = { onPage("trust") })
         BGRow("Terms", onClick = { onPage("terms") })
