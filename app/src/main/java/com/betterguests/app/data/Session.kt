@@ -121,6 +121,8 @@ interface MemberSource {
 
     suspend fun fileReport(request: ReportRequest) {}
 
+    suspend fun reportProblem(bookingId: String, details: String) {}
+
     suspend fun quote(id: String, startsOn: LocalDate, endsOn: LocalDate): Quote? = null
 }
 
@@ -209,6 +211,10 @@ class HttpMemberSource(
 
     override suspend fun fileReport(request: ReportRequest) {
         api.post("/api/v1/reports", request.toJson())
+    }
+
+    override suspend fun reportProblem(bookingId: String, details: String) {
+        api.post("${guestBooking(bookingId)}/report", JSONObject().put("details", details.trim().take(REPORT_DETAILS_MAX)))
     }
 
     override suspend fun markRead(conversationId: String) {

@@ -74,7 +74,6 @@ import kotlinx.coroutines.flow.merge
 
 private const val REFRESH_MS = 60_000L
 private const val REVIEWS_STUB = "Reviews aren't in the app yet."
-private const val REPORT_STUB = "Reporting a problem isn't in the app yet."
 
 class TripDetailLinks(
     val onOpenStay: (String) -> Unit,
@@ -94,6 +93,7 @@ fun TripDetailScreen(
 ) {
     val load by model.state.collectAsStateWithLifecycle()
     val acting by actions.state.collectAsStateWithLifecycle()
+    var reportingProblem by rememberSaveable { mutableStateOf(false) }
     val detail = (load as? Load.Ready)?.value
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(model, realtime, lifecycle) {
@@ -156,12 +156,22 @@ fun TripDetailScreen(
                             },
                             onWithdraw = actions::askToWithdraw,
                             onCancel = actions::askToCancel,
+                            onReport = { reportingProblem = true },
                             onRetry = { model.reload() },
                             links = links,
                         )
                     }
                 }
             }
+        }
+    }
+    if (reportingProblem) {
+        detail?.let { shown ->
+            StayProblemSheet(
+                onSend = { details -> actions.reportProblem(shown.booking.id, details) },
+                onSent = { model.reload() },
+                onClose = { reportingProblem = false },
+            )
         }
     }
     when (acting.confirm) {
@@ -234,6 +244,7 @@ private fun TripCard(
     onCheckIn: () -> Unit,
     onWithdraw: () -> Unit,
     onCancel: () -> Unit,
+    onReport: () -> Unit,
     onRetry: () -> Unit,
     links: TripDetailLinks,
 ) {
@@ -348,7 +359,7 @@ private fun TripCard(
                 )
             }
             TripExtras(detail, onRetry)
-            Cancellation(detail, onCancel, onRetry, links.onNotice)
+            Cancellation(detail, onCancel, onRetry, onReport)
         }
     }
 }
@@ -371,7 +382,7 @@ private fun Cancellation(
     detail: TripDetail,
     onCancel: () -> Unit,
     onRetry: () -> Unit,
-    onNotice: (String) -> Unit,
+    onReport: () -> Unit,
 ) {
     val zone = detail.stay?.timeZone.orEmpty()
     if (detail.cancellationFailed) {
@@ -401,7 +412,7 @@ private fun Cancellation(
             )
             BGButton(
                 "Report a problem",
-                { onNotice(REPORT_STUB) },
+                onReport,
                 variant = BGButtonVariant.Secondary,
                 size = BGButtonSize.Md,
                 fullWidth = true,

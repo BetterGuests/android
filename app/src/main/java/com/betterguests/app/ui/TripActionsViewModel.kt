@@ -62,6 +62,8 @@ class TripActionsViewModel(private val member: MemberSource) : ViewModel() {
         }
     }
 
+    suspend fun reportProblem(bookingId: String, details: String) = member.reportProblem(bookingId, details)
+
     fun cancel(bookingId: String, onSettled: () -> Unit) {
         act(onSettled) { member.cancelStay(bookingId).cancelledNotice }
     }
