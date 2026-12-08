@@ -46,8 +46,6 @@ data class Booking(
     val listedStayCents: Long get() = stayBeforeDiscountCents ?: stayCents
 
     val stayLine: String get() = stayLine(nightlyPriceCents, listedStayCents, nights)
-
-    val hostTag: String? get() = if (isHost) hostGuestTag(guestTier, discount) else null
 }
 
 data class Address(val line1: String, val line2: String, val city: String, val region: String, val postalCode: String) {

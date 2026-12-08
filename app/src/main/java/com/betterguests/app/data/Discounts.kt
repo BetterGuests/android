@@ -23,12 +23,3 @@ internal fun JSONObject.guestDiscount(): GuestDiscount? =
     guestDiscountOf(text("guest_tier"), optInt("discount_percent"), optLong("discount_cents"))
 
 internal fun JSONObject.optionalCents(key: String): Long? = if (isNull(key)) null else optLong(key)
-
-fun hostGuestTag(tier: String, discount: GuestDiscount?): String? {
-    val parts = listOfNotNull(
-        guestTierLabel(tier).ifEmpty { null },
-        discount?.let { "${it.percent}% off · ${it.amount}" },
-    )
-    return parts.joinToString(" · ").ifEmpty { null }
-}
-

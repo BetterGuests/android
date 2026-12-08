@@ -78,7 +78,6 @@ import com.betterguests.app.data.LumaFrame
 import com.betterguests.app.data.OUTSIDE_PICTURE
 import com.betterguests.app.data.idGuide
 import com.betterguests.app.data.idPhotoTips
-import com.betterguests.app.data.idSampleGuide
 import com.betterguests.app.data.photoProblems
 import com.betterguests.ui.BG
 import com.betterguests.ui.BGButton

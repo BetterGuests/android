@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.betterguests.app.R
-import com.betterguests.app.data.MemberSource
 import com.betterguests.app.data.Stay
 import com.betterguests.app.data.Session
 import com.betterguests.app.data.SessionProvider
@@ -33,7 +32,6 @@ import androidx.lifecycle.createSavedStateHandle
 import com.betterguests.app.data.checkoutRoute
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier

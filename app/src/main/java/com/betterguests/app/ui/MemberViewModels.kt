@@ -41,10 +41,6 @@ class LoadViewModel<T>(private val fetch: suspend () -> T) : ViewModel() {
         if (current is Load.Ready) mutableState.value = Load.Ready(change(current.value))
     }
 
-    fun updateAfter(request: Deferred<Boolean>, change: (T) -> T) {
-        viewModelScope.launch { if (request.await()) update(change) }
-    }
-
     fun request(action: suspend () -> Unit): Deferred<Boolean> = viewModelScope.async {
         withContext(NonCancellable) {
             try {

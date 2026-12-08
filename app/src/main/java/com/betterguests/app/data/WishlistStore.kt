@@ -73,7 +73,6 @@ data class WishlistState(
 
     fun isSaved(stayId: String): Boolean = items.any { it.holds(stayId) }
 
-    fun isInWishlist(listId: String, stayId: String): Boolean = list(listId)?.holds(stayId) == true
 }
 
 class WishlistStore(

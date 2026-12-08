@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -61,15 +60,6 @@ private fun Panel(
 ) {
     Column(
         Modifier.fillMaxWidth().liftedCard(shape).padding(inset),
-        verticalArrangement = Arrangement.spacedBy(gap),
-        content = content,
-    )
-}
-
-@Composable
-private fun RaisedPanel(gap: Dp, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().raisedPanel(actionShape).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(gap),
         content = content,
     )
@@ -136,39 +126,6 @@ fun TripDetailSkeleton() {
 }
 
 @Composable
-fun ReservationSkeleton() {
-    Column(Modifier.loading("Loading reservation"), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            BGSkeleton(Modifier.size(56.dp), radius = BGRadius.pill)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SkeletonText(29.dp, 160.dp)
-                SkeletonText(18.dp, 120.dp)
-                SkeletonText(17.dp, 140.dp)
-            }
-        }
-        RaisedPanel(gap = 12.dp) {
-            SkeletonText(20.dp, 220.dp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                repeat(2) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        SkeletonText(17.dp, 64.dp)
-                        SkeletonText(21.dp, 104.dp)
-                        SkeletonText(16.dp, 88.dp)
-                    }
-                }
-            }
-        }
-        RaisedPanel(gap = 10.dp) {
-            SplitLine(160.dp, 64.dp)
-            SplitLine(110.dp, 56.dp)
-            BGDivider()
-            SplitLine(64.dp, 72.dp)
-        }
-        SkeletonPill(56.dp)
-    }
-}
-
-@Composable
 fun ConversationRowSkeleton() {
     Row(
         Modifier
@@ -206,63 +163,6 @@ fun ThreadSkeleton(modifier: Modifier = Modifier) {
                 Modifier.align(if (mine) Alignment.End else Alignment.Start).size(width, height),
                 radius = 18.dp,
             )
-        }
-    }
-}
-
-@Composable
-fun HostingSkeleton(gutter: Dp) {
-    Column(Modifier.loading("Loading hosting"), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Strip(gutter, 12.dp) {
-                repeat(5) {
-                    Column(
-                        Modifier.width(80.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        BGSkeleton(Modifier.size(76.dp), radius = 22.dp)
-                        SkeletonText(16.dp, 56.dp)
-                    }
-                }
-            }
-            SkeletonText(32.dp, 112.dp, Modifier.padding(horizontal = gutter))
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            SkeletonText(24.dp, 150.dp, Modifier.padding(horizontal = gutter))
-            Strip(gutter, 8.dp) {
-                repeat(7) { BGSkeleton(Modifier.size(48.dp, 72.dp), radius = BGRadius.input) }
-            }
-            Box(Modifier.padding(horizontal = gutter)) {
-                Panel(gap = 4.dp, shape = smallPanelShape) {
-                    SkeletonText(21.dp, 130.dp)
-                    SkeletonText(19.dp, 100.dp)
-                    SkeletonText(17.dp, 180.dp)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Strip(gutter: Dp, gap: Dp, content: @Composable () -> Unit) {
-    Row(
-        Modifier.horizontalScroll(rememberScrollState(), enabled = false).padding(horizontal = gutter),
-        horizontalArrangement = Arrangement.spacedBy(gap),
-    ) { content() }
-}
-
-@Composable
-fun HostListingsSkeleton(gutter: Dp) {
-    Box(Modifier.loading("Loading listings")) {
-        Strip(gutter, 12.dp) {
-            repeat(2) {
-                Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    BGSkeleton(Modifier.fillMaxWidth().aspectRatio(20f / 19f), radius = BGRadius.photo)
-                    SkeletonText(18.dp, 150.dp)
-                    SkeletonText(17.dp, 110.dp)
-                }
-            }
         }
     }
 }
@@ -361,6 +261,14 @@ fun StayDetailSkeleton(galleryRatio: Float, sheetOverlap: Dp) {
             SkeletonPill(48.dp, 150.dp)
         }
     }
+}
+
+@Composable
+private fun Strip(gutter: Dp, gap: Dp, content: @Composable () -> Unit) {
+    Row(
+        Modifier.horizontalScroll(rememberScrollState(), enabled = false).padding(horizontal = gutter),
+        horizontalArrangement = Arrangement.spacedBy(gap),
+    ) { content() }
 }
 
 @Composable

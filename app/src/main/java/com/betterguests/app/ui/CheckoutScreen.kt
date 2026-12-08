@@ -30,10 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -56,7 +54,6 @@ import com.betterguests.ui.BG
 import com.betterguests.ui.BGDivider
 import com.betterguests.ui.BGGlyph
 import com.betterguests.ui.BGIcon
-import com.betterguests.ui.BGRadius
 import com.betterguests.ui.BGSkeleton
 import com.betterguests.ui.BGTopBar
 import com.betterguests.ui.BGVerifiedStamp
