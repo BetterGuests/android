@@ -27,8 +27,6 @@ private const val WRITE_TIMEOUT_MS = 40_000
 private const val NO_SERVER = "No server address is set."
 private const val UNREACHABLE_SERVER = "We could not reach the server."
 private const val UNREADABLE_RESPONSE = "The server sent an unreadable response."
-private const val UPLOAD_UNFINISHED = "The upload did not finish. Check your connection and try again."
-private const val UPLOAD_REFUSED = "The upload was refused."
 
 fun encodeSegment(segment: String): String = URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
 
@@ -68,32 +66,6 @@ class ApiClient(baseUrl: String, private val token: (suspend () -> String?)? = n
 
     suspend fun delete(path: String) {
         send(Method.DELETE, path)
-    }
-
-    suspend fun putFile(url: String, contentType: String, bytes: ByteArray) = withContext(Dispatchers.IO) {
-        val status = try {
-            transfer(url, contentType, bytes)
-        } catch (failure: IOException) {
-            throw ApiException(ApiException.UNREACHABLE, UPLOAD_UNFINISHED, cause = failure)
-        }
-        if (status !in 200..299) throw ApiException(status, UPLOAD_REFUSED)
-    }
-
-    private fun transfer(url: String, contentType: String, bytes: ByteArray): Int {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = Method.PUT.name
-            connection.instanceFollowRedirects = false
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = WRITE_TIMEOUT_MS
-            connection.setRequestProperty("Content-Type", contentType)
-            connection.doOutput = true
-            connection.setFixedLengthStreamingMode(bytes.size)
-            connection.outputStream.use { it.write(bytes) }
-            return connection.responseCode
-        } finally {
-            connection.disconnect()
-        }
     }
 
     private suspend fun write(method: Method, path: String, body: JSONObject?): JSONObject {

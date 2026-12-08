@@ -65,7 +65,6 @@ import com.betterguests.app.data.StayCategory
 import com.betterguests.app.data.StayFilters
 import com.betterguests.ui.BG
 import com.betterguests.ui.BGButton
-import com.betterguests.ui.BGButtonSize
 import com.betterguests.ui.BGButtonVariant
 import com.betterguests.ui.BGCloseButton
 import com.betterguests.ui.BGCloseTone

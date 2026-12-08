@@ -1,6 +1,5 @@
 package com.betterguests.app.data
 
-import java.io.IOException
 import java.net.HttpURLConnection
 import java.time.LocalDate
 
