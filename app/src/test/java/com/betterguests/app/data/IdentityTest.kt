@@ -1,5 +1,6 @@
 package com.betterguests.app.data
 
+import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -31,6 +32,69 @@ class IdentityTest {
                 if (card && inside) 200 else 90
             },
         )
+    }
+
+    private fun placed(grow: Float = 1f, shift: Int = 0, noise: Int = 0, seed: Long = 1): LumaFrame {
+        val guide = idSampleGuide(WIDTH, HEIGHT)
+        val random = java.util.Random(seed)
+        return LumaFrame(
+            WIDTH,
+            HEIGHT,
+            IntArray(WIDTH * HEIGHT) { at ->
+                val inside = abs(at % WIDTH - guide.x - guide.width / 2 - shift) <= guide.width * grow / 2 &&
+                    abs(at / WIDTH - guide.y - guide.height / 2) <= guide.height * grow / 2
+                val jitter = if (noise == 0) 0 else random.nextInt(noise * 2 + 1) - noise
+                (if (inside) 180 else 70) + jitter
+            },
+        )
+    }
+
+    private fun found(grow: Float) = cardInFrame(placed(grow), idSampleGuide(WIDTH, HEIGHT))
+
+    @Test
+    fun aCardSittingALittleInsideTheFrameIsStillFound() {
+        listOf(1.04f, 0.9f, 0.82f).forEach { assertTrue("$it", found(it)) }
+    }
+
+    @Test
+    fun aCardThatSpillsWellPastTheFrameIsNotFound() {
+        assertFalse(found(1.3f))
+    }
+
+    @Test
+    fun cameraNoiseOnAHeldStillCardIsNotMovement() {
+        val rules = IdAutoCapture(IdSide.Front)
+
+        assertTrue((1..6).map { rules.see(placed(noise = 12, seed = it.toLong())) }.last())
+    }
+
+    @Test
+    fun aRealMoveIsStillMovement() {
+        val rules = IdAutoCapture(IdSide.Front)
+        rules.see(placed())
+        rules.see(placed(shift = 8))
+
+        assertEquals(IdSighting.Moving, rules.sighting)
+    }
+
+    @Test
+    fun aWobbleCostsOneStepNotAllOfThem() {
+        val rules = IdAutoCapture(IdSide.Front)
+        repeat(4) { rules.see(placed()) }
+        assertFalse(rules.see(placed(shift = 8)))
+        assertFalse(rules.see(placed(shift = 8)))
+
+        assertFalse(rules.see(placed(shift = 8)))
+        assertTrue(rules.see(placed(shift = 8)))
+    }
+
+    @Test
+    fun losingTheCardStartsOver() {
+        val rules = IdAutoCapture(IdSide.Front)
+        repeat(5) { rules.see(placed()) }
+        rules.see(picture(card = false))
+
+        assertEquals(listOf(false, false, false, false, false, true), (1..6).map { rules.see(placed()) })
     }
 
     @Test
