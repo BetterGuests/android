@@ -34,7 +34,6 @@ class FeedbackRequest(
 
     val canSend: Boolean get() = this.message.isNotEmpty()
 
-    /** The server reads the screenshot as base64 bytes. */
     fun toJson(): JSONObject = JSONObject()
         .put("kind", kind.name.lowercase())
         .put("step", step.wire)

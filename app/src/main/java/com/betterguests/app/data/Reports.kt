@@ -17,7 +17,6 @@ enum class ReportReason(val wire: String, val label: String) {
     Other("other", "Something else"),
 }
 
-/** The same reasons the server accepts for each target. */
 enum class ReportTarget(val wire: String, val title: String, val reasons: List<ReportReason>) {
     Listing(
         "listing",
@@ -51,7 +50,6 @@ enum class ReportTarget(val wire: String, val title: String, val reasons: List<R
     ),
 }
 
-/** What is being reported. The server wants exactly one anchor id for the subject. */
 sealed interface ReportSubject {
     val target: ReportTarget
 
@@ -82,5 +80,4 @@ class ReportRequest(val subject: ReportSubject, val reason: ReportReason, detail
         }
 }
 
-/** The target for reporting the other person in a conversation. */
 fun Conversation.reportTarget(): ReportTarget = if (isHost) ReportTarget.Guest else ReportTarget.Host

@@ -45,7 +45,6 @@ import com.betterguests.ui.rememberBGErrorToast
 import java.io.IOException
 import kotlinx.coroutines.launch
 
-/** Tells the team about an entry or listing problem during a stay. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StayProblemSheet(

@@ -76,7 +76,6 @@ private const val LONGEST_SIDE_FLOOR = 400
 private const val LONGEST_SIDE_STEP = 400
 private val JPEG_QUALITIES = listOf(80, 60, 40)
 
-/** The server takes at most 2 MB. Shrinks the longest side, then the quality, until it fits. */
 private fun screenshotBytes(context: Context, uri: Uri): ByteArray? {
     val original = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return null
     var longest = LONGEST_SIDE_START
