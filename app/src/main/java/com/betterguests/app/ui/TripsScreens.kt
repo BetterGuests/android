@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,9 +69,6 @@ import com.betterguests.ui.BGDivider
 import com.betterguests.ui.BGGlyph
 import com.betterguests.ui.BGIcon
 import com.betterguests.ui.BGRadius
-import com.betterguests.ui.BGSegment
-import com.betterguests.ui.BGSegmented
-import com.betterguests.ui.BGSegmentedMode
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -99,9 +95,8 @@ fun TripsScreen(
             realtime.frames().filter { it.type in TRIP_FRAMES }.collect { model.reload() }
         }
     }
-    var tab by rememberSaveable { mutableStateOf("upcoming") }
     var detent by rememberSaveable { mutableStateOf(TripSheetDetent.Half) }
-    val spots = remember(load, tab) { tripSpots((load as? Load.Ready)?.value, tab) }
+    val spots = remember(load) { tripSpots((load as? Load.Ready)?.value) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val statusBar = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
@@ -117,7 +112,7 @@ fun TripsScreen(
             { detent = it },
             frame,
             above = { MapCredit() },
-            header = { TripsHeader(tab) { tab = it } },
+            header = { TripsHeader() },
         ) {
             Column(
                 Modifier
@@ -127,16 +122,16 @@ fun TripsScreen(
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 (load as? Load.Ready)?.value?.pendingReviews?.let { ReviewNudges(it, onReview) }
-                TripsContent(load, tab, model::refresh, onOpenTrip, onFindStay)
+                TripsContent(load, model::refresh, onOpenTrip, onFindStay)
             }
         }
     }
 }
 
-private fun tripSpots(trips: TripList?, tab: String): List<TripSpot> {
+private fun tripSpots(trips: TripList?): List<TripSpot> {
     if (trips == null) return emptyList()
     val groups = groupTrips(trips.bookings, LocalDate.now().toString())
-    val shown = if (tab == "upcoming") groups.now + groups.upcoming else groups.past
+    val shown = groups.now + groups.upcoming + groups.past
     return shown.mapNotNull { booking ->
         trips.points[booking.listingId]?.let { TripSpot(booking, it, trips.covers[booking.listingId]) }
     }
@@ -155,7 +150,7 @@ private fun MapCredit() {
 }
 
 @Composable
-private fun TripsHeader(tab: String, onTab: (String) -> Unit) {
+private fun TripsHeader() {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -166,21 +161,12 @@ private fun TripsHeader(tab: String, onTab: (String) -> Unit) {
             style = type(32.sp, weight = FontWeight.Medium).copy(letterSpacing = (-0.05).em),
             modifier = Modifier.semantics { heading() },
         )
-        BGSegmented(
-            listOf(BGSegment("upcoming", "Upcoming"), BGSegment("past", "Past")),
-            tab,
-            onTab,
-            label = "Trips",
-            modifier = Modifier.width(212.dp),
-            mode = BGSegmentedMode.Radio,
-        )
     }
 }
 
 @Composable
 private fun TripsContent(
     load: Load<TripList>,
-    tab: String,
     onRetry: () -> Unit,
     onOpenTrip: (String) -> Unit,
     onFindStay: () -> Unit,
@@ -197,22 +183,17 @@ private fun TripsContent(
         is Load.Ready -> {
             val groups = groupTrips(state.value.bookings, LocalDate.now().toString())
             val covers = state.value.covers
-            if (tab == "upcoming") {
-                if (groups.now.isEmpty() && groups.upcoming.isEmpty()) {
-                    EmptyState(
-                        R.drawable.empty_suitcase,
-                        "No upcoming trips",
-                        actionLabel = "Find a stay",
-                        onAction = onFindStay,
-                    )
-                } else {
-                    TripSection("Staying now", groups.now, covers, onOpenTrip)
-                    TripSection(null, groups.upcoming, covers, onOpenTrip)
-                }
-            } else if (groups.past.isEmpty()) {
-                EmptyState(R.drawable.empty_suitcase, "No past trips")
+            if (groups.now.isEmpty() && groups.upcoming.isEmpty() && groups.past.isEmpty()) {
+                EmptyState(
+                    R.drawable.empty_suitcase,
+                    "No trips yet",
+                    actionLabel = "Find a stay",
+                    onAction = onFindStay,
+                )
             } else {
-                TripSection(null, groups.past, covers, onOpenTrip)
+                TripSection("Staying now", groups.now, covers, onOpenTrip)
+                TripSection(if (groups.now.isEmpty()) null else "Coming up", groups.upcoming, covers, onOpenTrip)
+                TripSection("Past stays", groups.past, covers, onOpenTrip)
             }
             if (groups.cancelled.isNotEmpty()) CancelledTrips(groups.cancelled, covers, onOpenTrip)
         }
