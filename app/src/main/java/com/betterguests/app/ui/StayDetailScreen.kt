@@ -545,7 +545,6 @@ private fun About(stay: Stay) {
 @Composable
 private fun Bedrooms(stay: Stay, onOpen: (Int?) -> Unit) {
     ListingSection("Where you’ll sleep") {
-        ListingNote(stay.bedsLabel)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             repeat(stay.bedrooms) { index ->
                 val shape = RoundedCornerShape(BGRadius.input)
