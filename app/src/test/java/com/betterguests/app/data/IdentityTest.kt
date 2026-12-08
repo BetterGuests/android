@@ -106,6 +106,54 @@ class IdentityTest {
         assertEquals(IdSighting.Searching, rules.sighting)
     }
 
+    private fun cardSetIn(gap: Float): LumaFrame {
+        val guide = idSampleGuide(WIDTH, HEIGHT)
+        val left = guide.x + guide.width * gap / 2
+        val top = guide.y + guide.height * gap / 2
+        val right = guide.x + guide.width * (1 - gap / 2)
+        val bottom = guide.y + guide.height * (1 - gap / 2)
+        return LumaFrame(
+            WIDTH,
+            HEIGHT,
+            IntArray(WIDTH * HEIGHT) { at ->
+                val x = at % WIDTH
+                val y = at / WIDTH
+                if (x >= left && x < right && y >= top && y < bottom) 200 else 90
+            },
+        )
+    }
+
+    @Test
+    fun aCardSittingAFairWayInsideTheFrameIsStillCaptured() {
+        val rules = IdAutoCapture(IdSide.Front)
+        val taken = (1..6).map { rules.see(cardSetIn(gap = 0.3f)) }
+
+        assertTrue(taken.last())
+    }
+
+    @Test
+    fun oneWobbleCostsOneFrameNotAll() {
+        val rules = IdAutoCapture(IdSide.Front)
+        repeat(4) { rules.see(picture(card = true)) }
+        rules.see(cardSetIn(gap = 0.3f))
+        assertEquals(IdSighting.Moving, rules.sighting)
+
+        rules.see(picture(card = true))
+        val rest = (1..4).map { rules.see(picture(card = true)) }
+        assertEquals(listOf(false, false, false, true), rest)
+    }
+
+    @Test
+    fun theFrameIsFoundWhereThePreviewShowsIt() {
+        val tall = idGuideInPicture(300f, 500f, 480f, 640f, IdSide.Front)
+        val wide = idGuide(480f, 640f, IdSide.Front)
+
+        assertTrue(tall.width < wide.width)
+        assertEquals(240f, tall.x + tall.width / 2, 0.01f)
+        assertEquals(320f, tall.y + tall.height / 2, 0.01f)
+        assertEquals(wide.width, idGuideInPicture(480f, 640f, 480f, 640f, IdSide.Front).width, 0.01f)
+    }
+
     @Test
     fun anEmptyOrDarkPictureIsNeverCaptured() {
         val rules = IdAutoCapture(IdSide.Front)

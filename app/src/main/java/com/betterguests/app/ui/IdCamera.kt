@@ -77,6 +77,7 @@ import com.betterguests.app.data.IdSighting
 import com.betterguests.app.data.LumaFrame
 import com.betterguests.app.data.OUTSIDE_PICTURE
 import com.betterguests.app.data.idGuide
+import com.betterguests.app.data.idGuideInPicture
 import com.betterguests.app.data.idPhotoTips
 import com.betterguests.app.data.photoProblems
 import com.betterguests.ui.BG
@@ -281,6 +282,7 @@ private class Shooter(
     private val onPhoto: (Bitmap) -> Unit,
     private val post: (() -> Unit) -> Unit,
     private val hold: (() -> Unit) -> Unit,
+    private val stage: () -> Pair<Float, Float>,
 ) {
     val worker = Executors.newSingleThreadExecutor()
     private val rules = IdAutoCapture(side)
@@ -295,7 +297,7 @@ private class Shooter(
             val now = SystemClock.elapsedRealtime()
             if (busy || closed || now < armedAt || now - sampledAt < SAMPLE_EVERY_MS) return
             sampledAt = now
-            val ready = rules.see(sample(it, side))
+            val ready = rules.see(sample(it, side, stage()))
             val status = if (ready) {
                 IdScanStatus("Hold still", locked = true)
             } else {
@@ -316,7 +318,7 @@ private class Shooter(
             worker,
             object : ImageCapture.OnImageCapturedCallback() {
                 override fun onCaptureSuccess(image: ImageProxy) {
-                    val photo = image.use { runCatching { framed(it, side) }.getOrNull() }
+                    val photo = image.use { runCatching { framed(it, side, stage()) }.getOrNull() }
                     val problems = if (automatic && photo != null) photoProblems(luma(photo)) else emptyList()
                     post {
                         when {
@@ -383,6 +385,7 @@ private fun IdViewfinder(
             onPhoto,
             post = { preview.post(it) },
             hold = { preview.postDelayed(it, CAPTURED_HOLD_MS) },
+            stage = { preview.width.toFloat() to preview.height.toFloat() },
         )
         controller.setImageAnalysisAnalyzer(shooter.worker, shooter::analyze)
         controller.bindToLifecycle(owner)
@@ -396,14 +399,15 @@ private fun IdViewfinder(
     }
 }
 
-private fun sample(image: ImageProxy, side: IdSide): LumaFrame {
+private fun sample(image: ImageProxy, side: IdSide, stage: Pair<Float, Float>): LumaFrame {
     val plane = image.planes[0]
     val crop = image.cropRect
     val turn = image.imageInfo.rotationDegrees
     val sideways = turn == 90 || turn == 270
     val uprightWidth = if (sideways) crop.height() else crop.width()
     val uprightHeight = if (sideways) crop.width() else crop.height()
-    val area = idGuide(uprightWidth.toFloat(), uprightHeight.toFloat(), side).grown(ID_SAMPLE_MARGIN)
+    val area = idGuideInPicture(stage.first, stage.second, uprightWidth.toFloat(), uprightHeight.toFloat(), side)
+        .grown(ID_SAMPLE_MARGIN)
     val width = SAMPLE_WIDTH
     val height = max(1, (SAMPLE_WIDTH * area.height / area.width).roundToInt())
     val bytes = plane.buffer
@@ -438,12 +442,12 @@ private fun sample(image: ImageProxy, side: IdSide): LumaFrame {
     return LumaFrame(width, height, luma)
 }
 
-private fun framed(image: ImageProxy, side: IdSide): Bitmap {
+private fun framed(image: ImageProxy, side: IdSide, stage: Pair<Float, Float>): Bitmap {
     val full = image.toBitmap()
     val crop = image.cropRect
     val turn = Matrix().apply { postRotate(image.imageInfo.rotationDegrees.toFloat()) }
     val upright = Bitmap.createBitmap(full, crop.left, crop.top, crop.width(), crop.height(), turn, true)
-    val area: IdRect = idGuide(upright.width.toFloat(), upright.height.toFloat(), side)
+    val area: IdRect = idGuideInPicture(stage.first, stage.second, upright.width.toFloat(), upright.height.toFloat(), side)
         .grown(CROP_MARGIN)
         .within(upright.width.toFloat(), upright.height.toFloat())
     return Bitmap.createBitmap(upright, area.x.toInt(), area.y.toInt(), area.width.toInt(), area.height.toInt())

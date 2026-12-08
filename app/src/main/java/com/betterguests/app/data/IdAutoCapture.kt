@@ -32,6 +32,15 @@ fun idGuide(width: Float, height: Float, side: IdSide): IdRect {
     return IdRect((width - wide) / 2, (height - tall) / 2, wide, tall)
 }
 
+fun idGuideInPicture(stageWidth: Float, stageHeight: Float, pictureWidth: Float, pictureHeight: Float, side: IdSide): IdRect {
+    if (stageWidth <= 0f || stageHeight <= 0f) return idGuide(pictureWidth, pictureHeight, side)
+    val scale = max(stageWidth / pictureWidth, stageHeight / pictureHeight)
+    val hiddenX = (pictureWidth * scale - stageWidth) / 2
+    val hiddenY = (pictureHeight * scale - stageHeight) / 2
+    val guide = idGuide(stageWidth, stageHeight, side)
+    return IdRect((guide.x + hiddenX) / scale, (guide.y + hiddenY) / scale, guide.width / scale, guide.height / scale)
+}
+
 const val OUTSIDE_PICTURE = -1
 
 class LumaFrame(val width: Int, val height: Int, val luma: IntArray) {
