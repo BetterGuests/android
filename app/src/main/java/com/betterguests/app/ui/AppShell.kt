@@ -16,6 +16,10 @@ import com.betterguests.app.data.Session
 import com.betterguests.app.data.SessionProvider
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +60,10 @@ import dev.chrisbanes.haze.rememberHazeState
 import com.betterguests.ui.BGRow
 
 private const val STAY_ROUTE = "stay/{id}"
+private const val SHEET_OPEN_MS = 460
+private const val SHEET_CLOSE_MS = 300
+private val sheetOpenEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+private val sheetCloseEasing = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 private const val TRIP_ROUTE = "trip/{id}"
 private const val CHECKOUT_ROUTE = "trip/{id}/checkout"
 private const val REVIEWS_STUB = "Reviews aren't in the app yet."
@@ -134,7 +142,15 @@ fun AppShell(
             startDestination = Tab.Explore.route,
             modifier = Modifier.fillMaxSize().hazeSource(backdrop).background(BG.colors.ground),
             enterTransition = { EnterTransition.None },
-            exitTransition = { ExitTransition.None },
+            exitTransition = {
+                if (targetState.destination.route == STAY_ROUTE) {
+                    ExitTransition.KeepUntilTransitionsFinished
+                } else {
+                    ExitTransition.None
+                }
+            },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
         ) {
             composable(Tab.Explore.route) {
                 ExploreScreen(
@@ -156,7 +172,23 @@ fun AppShell(
                     },
                 )
             }
-            composable(STAY_ROUTE) { destination ->
+            composable(
+                STAY_ROUTE,
+                enterTransition = {
+                    if (initialState.destination.route == STAY_ROUTE) {
+                        EnterTransition.None
+                    } else {
+                        slideInVertically(tween(SHEET_OPEN_MS, easing = sheetOpenEasing)) { it }
+                    }
+                },
+                popExitTransition = {
+                    if (targetState.destination.route == STAY_ROUTE) {
+                        ExitTransition.None
+                    } else {
+                        slideOutVertically(tween(SHEET_CLOSE_MS, easing = sheetCloseEasing)) { it }
+                    }
+                },
+            ) { destination ->
                 val id = destination.arguments?.getString("id").orEmpty()
                 val signedIn = session as? Session.SignedIn
                 val opener = rememberThreadOpener(signedIn?.member) { navigation.navigate("thread/$it") }
