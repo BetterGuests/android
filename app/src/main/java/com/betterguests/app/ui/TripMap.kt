@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -37,7 +36,6 @@ import com.coet.map.COETMap
 import com.coet.map.COETMapCamera
 import com.coet.map.COETMapController
 import com.coet.map.COETMapMarker
-import com.coet.map.COETMapPalette
 import kotlin.math.PI
 import kotlin.math.atan
 import kotlin.math.ln
@@ -59,46 +57,6 @@ private const val PIN_TILT = 8f
 private val fitPadding = 56.dp
 private val overview = COETMapCamera(latitude = 30.0, longitude = -95.0, zoom = 2.6)
 private val pinShape = RoundedCornerShape(12.dp)
-
-private val lightPalette = COETMapPalette(
-    sky = Color(0xFFDBE9F6),
-    horizon = Color(0xFFEEF3F6),
-    land = Color(0xFFF2EFE9),
-    residential = Color(0xFFECE8DF),
-    park = Color(0xFFC9E6B0),
-    water = Color(0xFFA9D3F1),
-    waterLabel = Color(0xFF4D7EA8),
-    shade = Color(0xFF7A7466),
-    paper = Color(0xFFFFFFFF),
-    roadMajor = Color(0xFFFBD37C),
-    roadMinor = Color(0xFFFFFFFF),
-    casing = Color(0xFFD9D2C4),
-    boundary = Color(0xFFB9AEBD),
-    building = Color(0xFFE3DCCF),
-    label = Color(0xFF4A4A4C),
-    labelStrong = Color(0xFF1C1C1E),
-    halo = Color(0xFFFFFFFF),
-)
-
-private val darkPalette = COETMapPalette(
-    sky = Color(0xFF0E1A26),
-    horizon = Color(0xFF1C1C1E),
-    land = Color(0xFF242426),
-    residential = Color(0xFF2A2A2D),
-    park = Color(0xFF1F3A2A),
-    water = Color(0xFF1D3A57),
-    waterLabel = Color(0xFF7FA6CC),
-    shade = Color(0xFF000000),
-    paper = Color(0xFF3A3A3C),
-    roadMajor = Color(0xFF7A6A45),
-    roadMinor = Color(0xFF3D3D40),
-    casing = Color(0xFF1A1A1C),
-    boundary = Color(0xFF6C6475),
-    building = Color(0xFF313134),
-    label = Color(0xFFC7C7CC),
-    labelStrong = Color(0xFFF2F2F7),
-    halo = Color(0xFF1C1C1E),
-)
 
 data class TripSpot(val booking: Booking, val point: GeoPoint, val cover: String?)
 
@@ -161,7 +119,7 @@ fun TripMap(spots: List<TripSpot>, viewport: TripViewport, onOpen: (String) -> U
     Box(Modifier.fillMaxSize()) {
         COETMap(
             camera = framed,
-            palette = if (isSystemInDarkTheme()) darkPalette else lightPalette,
+            palette = mapPalette,
             modifier = Modifier.fillMaxSize().semantics { contentDescription = "Map of your trips" },
             controller = controller,
             markers = spots.map { COETMapMarker(it.booking.id, it.point.latitude, it.point.longitude) },

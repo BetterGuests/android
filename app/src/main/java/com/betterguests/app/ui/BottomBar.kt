@@ -58,7 +58,7 @@ enum class Tab(val route: String, val label: String, val glyph: BGGlyph) {
 }
 
 private const val SLIDE_MS = 260
-private const val GLASS_TINT_ALPHA = 0.55f
+private const val GLASS_TINT_ALPHA = 0.88f
 
 @Composable
 private fun TabPhoto(url: String, ring: Color) {

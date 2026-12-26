@@ -46,14 +46,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -73,11 +70,6 @@ import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 private val cardShape = RoundedCornerShape(BGRadius.chip)
-
-@Composable
-fun Modifier.liftedCard(shape: RoundedCornerShape, elevation: Dp = 6.dp): Modifier =
-    shadow(elevation, shape, ambientColor = Color(0x331F1B16), spotColor = Color(0x331F1B16))
-        .background(BG.colors.card, shape)
 
 @Composable
 fun TripsScreen(
@@ -295,7 +287,7 @@ private fun TripRowCard(trip: Booking, cover: String?, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .liftedCard(cardShape)
+            .raisedPanel(cardShape)
             .clip(cardShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(12.dp),

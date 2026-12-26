@@ -213,7 +213,7 @@ private fun TripListing(detail: TripDetail, onOpen: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .liftedCard(shape)
+            .raisedPanel(shape)
             .clip(shape)
             .clickable(enabled = shown, role = Role.Button, onClick = onOpen)
             .padding(12.dp),
@@ -255,7 +255,7 @@ private fun TripCard(
         booking.status == BookingStatus.Confirmed && detail.stay.phase != "checked_out"
     }
     Column(
-        Modifier.fillMaxWidth().liftedCard(shape, 14.dp).padding(16.dp),
+        Modifier.fillMaxWidth().raisedPanel(shape).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

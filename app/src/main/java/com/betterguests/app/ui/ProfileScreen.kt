@@ -169,7 +169,7 @@ private fun PassportCard(account: Account, figures: List<Figure>, modifier: Modi
     Row(
         modifier
             .fillMaxWidth()
-            .liftedCard(RoundedCornerShape(BGRadius.card), 12.dp)
+            .raisedPanel(RoundedCornerShape(BGRadius.card))
             .padding(20.dp)
             .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -306,7 +306,7 @@ private fun Reviews(data: ProfileData?) {
 @Composable
 private fun ReviewTile(review: Review) {
     Column(
-        Modifier.width(280.dp).liftedCard(RoundedCornerShape(BGRadius.card)).padding(16.dp),
+        Modifier.width(280.dp).raisedPanel(RoundedCornerShape(BGRadius.card)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

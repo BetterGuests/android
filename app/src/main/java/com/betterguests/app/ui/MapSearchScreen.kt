@@ -168,7 +168,7 @@ fun MapSearchScreen(
 
         COETMap(
             camera = overview,
-            palette = mapPalette(),
+            palette = mapPalette,
             modifier = Modifier.fillMaxSize(),
             controller = controller,
             markers = markers,

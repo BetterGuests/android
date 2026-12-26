@@ -199,7 +199,7 @@ private fun Leave(state: CheckoutState, checklistSize: Int, checkedOut: Boolean,
 
 @Composable
 private fun Checklist(items: List<String>, ticked: Set<Int>, onTick: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth().restingPanel(flowCardShape).padding(horizontal = 8.dp, vertical = 4.dp)) {
+    Column(Modifier.fillMaxWidth().raisedPanel(flowCardShape).padding(horizontal = 8.dp, vertical = 4.dp)) {
         items.forEachIndexed { index, item ->
             if (index > 0) BGDivider()
             val on = index in ticked

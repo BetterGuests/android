@@ -298,7 +298,7 @@ private fun BookingForm(
 @Composable
 private fun Card(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().liftedCard(RoundedCornerShape(BGRadius.card)).padding(16.dp),
+        Modifier.fillMaxWidth().raisedPanel(RoundedCornerShape(BGRadius.card)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         content = content,
     )

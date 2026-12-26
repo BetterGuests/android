@@ -40,48 +40,25 @@ private const val PIN_GRID = 24f
 private const val PIN_PATH =
     "M12 22.2s-7.6-6.7-7.6-12.6a7.6 7.6 0 0 1 15.2 0c0 5.9-7.6 12.6-7.6 12.6z"
 
-private val lightMap = COETMapPalette(
+val mapPalette = COETMapPalette(
     sky = Color(0xFFDBE9F6),
-    horizon = Color(0xFFEEF3F6),
-    land = Color(0xFFF2EFE9),
-    residential = Color(0xFFECE8DF),
-    park = Color(0xFFC9E6B0),
-    water = Color(0xFFA9D3F1),
-    waterLabel = Color(0xFF4D7EA8),
-    shade = Color(0xFF7A7466),
+    horizon = Color(0xFFF1F5F8),
+    land = Color(0xFFF4F5F3),
+    residential = Color(0xFFECEEEC),
+    park = Color(0xFFC8E8BD),
+    water = Color(0xFF9FD0F3),
+    waterLabel = Color(0xFF3B729F),
+    shade = Color(0xFFAEB5B9),
     paper = Color(0xFFFFFFFF),
-    roadMajor = Color(0xFFFBD37C),
+    roadMajor = Color(0xFFFBE0A0),
     roadMinor = Color(0xFFFFFFFF),
-    casing = Color(0xFFD9D2C4),
+    casing = Color(0xFFD3D6D6),
     boundary = Color(0xFFB9AEBD),
-    building = Color(0xFFE3DCCF),
+    building = Color(0xFFE2E4E3),
     label = Color(0xFF4A4A4C),
     labelStrong = Color(0xFF1C1C1E),
     halo = Color(0xFFFFFFFF),
 )
-
-private val darkMap = COETMapPalette(
-    sky = Color(0xFF0E1A26),
-    horizon = Color(0xFF1C1C1E),
-    land = Color(0xFF242426),
-    residential = Color(0xFF2A2A2D),
-    park = Color(0xFF1F3A2A),
-    water = Color(0xFF1D3A57),
-    waterLabel = Color(0xFF7FA6CC),
-    shade = Color(0xFF000000),
-    paper = Color(0xFF3A3A3C),
-    roadMajor = Color(0xFF7A6A45),
-    roadMinor = Color(0xFF3D3D40),
-    casing = Color(0xFF1A1A1C),
-    boundary = Color(0xFF6C6475),
-    building = Color(0xFF313134),
-    label = Color(0xFFC7C7CC),
-    labelStrong = Color(0xFFF2F2F7),
-    halo = Color(0xFF1C1C1E),
-)
-
-@Composable
-fun mapPalette(): COETMapPalette = if (BG.colors.isDark) darkMap else lightMap
 
 @Composable
 fun HousePin(label: String) {

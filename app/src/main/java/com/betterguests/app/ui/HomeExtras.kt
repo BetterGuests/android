@@ -59,7 +59,7 @@ fun TrustRow(onGuide: (Guide) -> Unit) {
                 Modifier
                     .width(cardWidth)
                     .fillMaxHeight()
-                    .liftedCard(RoundedCornerShape(BGRadius.card))
+                    .raisedPanel(RoundedCornerShape(BGRadius.card))
                     .padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,

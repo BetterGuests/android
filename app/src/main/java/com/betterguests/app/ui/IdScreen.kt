@@ -217,7 +217,7 @@ private fun Issuer(state: IdUiState, model: IdViewModel) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .liftedCard(RoundedCornerShape(BGRadius.chip))
+                .raisedPanel(RoundedCornerShape(BGRadius.chip))
                 .clickable(role = Role.DropdownList) { choosing = true }
                 .padding(16.dp),
         ) {

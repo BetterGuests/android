@@ -59,7 +59,7 @@ private fun Panel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        Modifier.fillMaxWidth().liftedCard(shape).padding(inset),
+        Modifier.fillMaxWidth().raisedPanel(shape).padding(inset),
         verticalArrangement = Arrangement.spacedBy(gap),
         content = content,
     )
@@ -76,7 +76,7 @@ private fun SplitLine(label: Dp, value: Dp) {
 @Composable
 private fun PhotoRow(photo: Dp, content: @Composable ColumnScope.() -> Unit) {
     Row(
-        Modifier.fillMaxWidth().liftedCard(RoundedCornerShape(BGRadius.chip)).padding(12.dp),
+        Modifier.fillMaxWidth().raisedPanel(RoundedCornerShape(BGRadius.chip)).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -278,7 +278,7 @@ fun ProfileSectionsSkeleton() {
         Strip(20.dp, 12.dp) {
             repeat(2) {
                 Column(
-                    Modifier.width(280.dp).liftedCard(panelShape).padding(16.dp),
+                    Modifier.width(280.dp).raisedPanel(panelShape).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Row(

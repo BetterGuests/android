@@ -44,7 +44,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -111,8 +110,7 @@ fun SearchScreen(initial: SearchCriteria, onClose: () -> Unit, onSearch: (Search
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .shadow(4.dp, card)
-                .background(BG.colors.card, card)
+                .raisedPanel(card)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

@@ -63,7 +63,7 @@ fun FlowLede(text: String) {
 
 @Composable
 fun FlowRows(rows: List<Pair<String, String>>) {
-    Column(Modifier.fillMaxWidth().restingPanel(flowCardShape).padding(horizontal = 16.dp, vertical = 4.dp)) {
+    Column(Modifier.fillMaxWidth().raisedPanel(flowCardShape).padding(horizontal = 16.dp, vertical = 4.dp)) {
         rows.forEachIndexed { index, (label, value) ->
             if (index > 0) BGDivider()
             Row(

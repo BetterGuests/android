@@ -302,7 +302,7 @@ private fun StayMapPreview(stay: Stay, onExpand: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(mapHeight).clip(RoundedCornerShape(BGRadius.card))) {
         COETMap(
             camera = COETMapCamera(latitude, longitude, STAY_ZOOM, pitch = STAY_PITCH),
-            palette = mapPalette(),
+            palette = mapPalette,
             modifier = Modifier.fillMaxSize(),
             markers = listOf(COETMapMarker(stay.id, latitude, longitude, centered = true)),
             textureMode = true,
